@@ -1,0 +1,116 @@
+model Workflow {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @db.Uuid
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name            String
+  description     String?
+  status          WorkflowStatus   @default(DRAFT)
+  triggerType     String
+  triggerConfig   Json             @default("{}")
+  activeVersionId String?          @unique @db.Uuid
+  activeVersion   WorkflowVersion? @relation("ActiveVersion", fields: [activeVersionId], references: [id])
+  settings        Json             @default("{}")
+  createdById     String?          @db.Uuid
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  deletedAt       DateTime?
+
+  versions   WorkflowVersion[]
+  executions WorkflowExecution[]
+
+  @@index([organizationId, status])
+  @@index([organizationId, triggerType, status])
+  @@map("workflows")
+}
+
+enum WorkflowStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+model WorkflowVersion {
+  id          String    @id @default(uuid()) @db.Uuid
+  workflowId  String    @db.Uuid
+  workflow    Workflow  @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  version     Int
+  definition  Json
+  publishedAt DateTime?
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+
+  activeFor  Workflow?           @relation("ActiveVersion")
+  executions WorkflowExecution[]
+
+  @@unique([workflowId, version])
+  @@map("workflow_versions")
+}
+
+model WorkflowExecution {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  organization   Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workflowId     String          @db.Uuid
+  workflow       Workflow        @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  versionId      String          @db.Uuid
+  version        WorkflowVersion @relation(fields: [versionId], references: [id])
+  contactId      String?         @db.Uuid
+  contact        Contact?        @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversationId String?         @db.Uuid
+  status         ExecutionStatus @default(RUNNING)
+  triggerEvent   Json
+  context        Json            @default("{}")
+  currentNodeId  String?
+  stepCount      Int             @default(0)
+  dedupeKey      String?
+  error          String?
+  startedAt      DateTime        @default(now())
+  resumeAt       DateTime?
+  finishedAt     DateTime?
+  updatedAt      DateTime        @updatedAt
+
+  steps WorkflowExecutionStep[]
+
+  @@unique([workflowId, dedupeKey])
+  @@index([organizationId, status, startedAt])
+  @@index([status, resumeAt])
+  @@index([contactId])
+  @@map("workflow_executions")
+}
+
+enum ExecutionStatus {
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model WorkflowExecutionStep {
+  id          String            @id @default(uuid()) @db.Uuid
+  executionId String            @db.Uuid
+  execution   WorkflowExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  nodeId      String
+  nodeType    String
+  sequence    Int
+  status      StepStatus
+  input       Json?
+  output      Json?
+  error       String?
+  attempt     Int               @default(1)
+  startedAt   DateTime          @default(now())
+  finishedAt  DateTime?
+
+  @@unique([executionId, sequence])
+  @@index([executionId, nodeId])
+  @@map("workflow_execution_steps")
+}
+
+enum StepStatus {
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  SKIPPED
+}

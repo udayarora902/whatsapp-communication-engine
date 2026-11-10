@@ -1,0 +1,21 @@
+# Receives OTLP over HTTP from the API and worker (OTEL_ENABLED=true) and prints spans.
+# Replace the debug exporter with your tracing backend (Tempo, Jaeger, Honeycomb, ...).
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug]

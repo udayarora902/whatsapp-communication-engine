@@ -1,0 +1,14 @@
+# Scrapes the API /metrics endpoint and the worker metrics server.
+# When METRICS_TOKEN is set, add `authorization: { credentials: <token> }` to each job.
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: whatsapp-communication-engine-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:3000"]
+  - job_name: whatsapp-communication-engine-worker
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["worker:9464"]

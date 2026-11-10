@@ -1,0 +1,30 @@
+# Run before rolling out a new version: kubectl apply -f migrate-job.yaml and wait for success.
+# Migrations are expand then contract, so the previous release keeps working meanwhile.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: whatsapp-communication-engine-migrate
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: whatsapp-communication-engine-migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: migrate
+          image: whatsapp-communication-engine-migrate
+          envFrom:
+            - configMapRef:
+                name: whatsapp-communication-engine-config
+            - secretRef:
+                name: whatsapp-communication-engine-secrets
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }

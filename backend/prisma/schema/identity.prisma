@@ -1,0 +1,242 @@
+model User {
+  id                    String    @id @default(uuid()) @db.Uuid
+  email                 String    @unique
+  passwordHash          String?
+  fullName              String
+  avatarUrl             String?
+  emailVerifiedAt       DateTime?
+  googleId              String?   @unique
+  isPlatformAdmin       Boolean   @default(false)
+  isActive              Boolean   @default(true)
+  lastLoginAt           DateTime?
+  mfaSecretCiphertext   String?
+  mfaEnabledAt          DateTime?
+  mfaRecoveryCodeHashes String[]
+  failedLoginCount      Int       @default(0)
+  lockedUntil           DateTime?
+  passwordChangedAt     DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  deletedAt             DateTime?
+
+  memberships        OrganizationMember[]
+  refreshSessions    RefreshSession[]
+  verificationTokens VerificationToken[]
+  auditLogs          AuditLog[]
+  invitationsSent    Invitation[]             @relation("InvitedBy")
+  assignments        ConversationAssignment[]
+  notes              ConversationNote[]
+  teamMemberships    TeamMember[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  id        String                @id @default(uuid()) @db.Uuid
+  userId    String                @db.Uuid
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      VerificationTokenType
+  tokenHash String                @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime              @default(now())
+
+  @@index([userId, type])
+  @@map("verification_tokens")
+}
+
+enum VerificationTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  MFA_CHALLENGE
+}
+
+model RefreshSession {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  familyId   String    @db.Uuid
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?   @db.Uuid
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_sessions")
+}
+
+model Organization {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String    @unique
+  timezone  String    @default("Asia/Kolkata")
+  country   String    @default("IN")
+  settings  Json      @default("{}")
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  members          OrganizationMember[]
+  roles            Role[]
+  invitations      Invitation[]
+  apiKeys          ApiKey[]
+  auditLogs        AuditLog[]
+  channels         Channel[]
+  whatsappAccounts WhatsAppAccount[]
+  templates        MessageTemplate[]
+  contacts         Contact[]
+  tags             ContactTag[]
+  attributeDefs    ContactAttributeDefinition[]
+  segments         Segment[]
+  suppressions     SuppressionEntry[]
+  contactImports   ContactImport[]
+  campaigns        Campaign[]
+  conversations    Conversation[]
+  messages         Message[]
+  teams            Team[]
+  savedReplies     SavedReply[]
+  labels           ConversationLabel[]
+  workflows        Workflow[]
+  executions       WorkflowExecution[]
+  aiAgents         AiAgent[]
+  knowledgeSources KnowledgeSource[]
+  aiRuns           AiRun[]
+  integrations     Integration[]
+  webhookSubs      WebhookSubscription[]
+  subscription     Subscription?
+  usageLedger      UsageLedgerEntry[]
+  invoices         Invoice[]
+  notifications    Notification[]
+  idempotencyKeys  IdempotencyKey[]
+  outboxEvents     OutboxEvent[]
+  dataRequests     DataRequest[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String            @db.Uuid
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  roleId         String            @db.Uuid
+  role           Role              @relation(fields: [roleId], references: [id])
+  status         MemberStatus      @default(ACTIVE)
+  availability   AgentAvailability @default(OFFLINE)
+  joinedAt       DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AgentAvailability {
+  ONLINE
+  AWAY
+  OFFLINE
+}
+
+model Role {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  key            String
+  description    String?
+  isSystem       Boolean      @default(false)
+  permissions    String[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  members     OrganizationMember[]
+  invitations Invitation[]
+
+  @@unique([organizationId, key])
+  @@map("roles")
+}
+
+model Invitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @db.Uuid
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  roleId         String           @db.Uuid
+  role           Role             @relation(fields: [roleId], references: [id])
+  invitedById    String           @db.Uuid
+  invitedBy      User             @relation("InvitedBy", fields: [invitedById], references: [id])
+  tokenHash      String           @unique
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+
+  @@index([organizationId, email])
+  @@map("invitations")
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+model ApiKey {
+  id                 String       @id @default(uuid()) @db.Uuid
+  organizationId     String       @db.Uuid
+  organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name               String
+  prefix             String
+  keyHash            String       @unique
+  scopes             String[]
+  rateLimitPerMinute Int          @default(600)
+  allowedIps         String[]
+  lastUsedAt         DateTime?
+  expiresAt          DateTime?
+  revokedAt          DateTime?
+  createdById        String?      @db.Uuid
+  createdAt          DateTime     @default(now())
+
+  @@index([organizationId])
+  @@map("api_keys")
+}
+
+model AuditLog {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  actorUserId    String?       @db.Uuid
+  actorUser      User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorType      ActorType
+  actorId        String?
+  action         String
+  resourceType   String
+  resourceId     String?
+  metadata       Json          @default("{}")
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([organizationId, resourceType, resourceId])
+  @@map("audit_logs")
+}
+
+enum ActorType {
+  USER
+  API_KEY
+  SYSTEM
+  AI_AGENT
+}

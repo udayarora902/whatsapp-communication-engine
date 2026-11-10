@@ -1,0 +1,14 @@
+{
+  "event": "connection.update",
+  "instance": "qr-3f1c2d4e-0000-4000-8000-000000000001",
+  "data": {
+    "instance": "qr-3f1c2d4e-0000-4000-8000-000000000001",
+    "wuid": "919800000000@s.whatsapp.net",
+    "profileName": "Acme Retail",
+    "profilePictureUrl": null,
+    "state": "open",
+    "statusReason": 200
+  },
+  "date_time": "2026-11-09T10:00:30.000Z",
+  "apikey": "B9F3C2A1D4E5F60718293A4B5C6D7E8F"
+}

@@ -1,0 +1,30 @@
+{
+  "instance": {
+    "instanceName": "qr-3f1c2d4e-0000-4000-8000-000000000001",
+    "instanceId": "a5b4c3d2-e1f0-4a1b-9c8d-7e6f5a4b3c2d",
+    "integration": "WHATSAPP-BAILEYS",
+    "webhookWaBusiness": null,
+    "accessTokenWaBusiness": "",
+    "status": "connecting"
+  },
+  "hash": "B9F3C2A1D4E5F60718293A4B5C6D7E8F",
+  "webhook": {},
+  "websocket": {},
+  "rabbitmq": {},
+  "sqs": {},
+  "settings": {
+    "rejectCall": false,
+    "msgCall": "",
+    "groupsIgnore": false,
+    "alwaysOnline": false,
+    "readMessages": false,
+    "readStatus": false,
+    "syncFullHistory": false
+  },
+  "qrcode": {
+    "pairingCode": null,
+    "code": "2@y8eK+bjtEjUWy9/FOM...",
+    "base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "count": 1
+  }
+}

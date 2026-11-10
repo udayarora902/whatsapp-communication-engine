@@ -1,0 +1,106 @@
+# Local stack. `docker compose up` runs Postgres, Redis, migrations, API and worker.
+# `docker compose --profile observability up` adds an OpenTelemetry collector and Prometheus.
+x-app-env: &app-env
+  DATABASE_URL: postgresql://whatsapp_communication_engine:whatsapp_communication_engine@postgres:5432/whatsapp_communication_engine?schema=public
+  DIRECT_URL: postgresql://whatsapp_communication_engine:whatsapp_communication_engine@postgres:5432/whatsapp_communication_engine?schema=public
+  REDIS_URL: redis://redis:6379
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: whatsapp_communication_engine
+      POSTGRES_PASSWORD: whatsapp_communication_engine
+      POSTGRES_DB: whatsapp_communication_engine
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U whatsapp_communication_engine"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Migrations run once from their own image; API and worker never migrate on boot.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    env_file: .env
+    environment:
+      <<: *app-env
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+      - "3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["node", "dist/main.js"]
+
+  worker:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    env_file: .env
+    environment:
+      <<: *app-env
+      HEALTHCHECK_PORT: "9464"
+      WORKER_METRICS_PORT: "9464"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    ports:
+      - "9464:9464"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: ["node", "dist/worker.main.js"]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.115.1
+    profiles: ["observability"]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./deploy/observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4318:4318"
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    profiles: ["observability"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+volumes:
+  postgres-data:
+  redis-data:

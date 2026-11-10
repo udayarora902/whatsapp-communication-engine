@@ -1,0 +1,146 @@
+model AiAgent {
+  id                      String        @id @default(uuid()) @db.Uuid
+  organizationId          String        @db.Uuid
+  organization            Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                    String
+  description             String?
+  status                  AiAgentStatus @default(DRAFT)
+  provider                String        @default("anthropic")
+  model                   String
+  instructions            String
+  personality             String?
+  language                String        @default("en")
+  temperature             Float         @default(0.3)
+  maxOutputTokens         Int           @default(1024)
+  maxTurnsPerConversation Int           @default(20)
+  responseRules           Json          @default("{}")
+  escalationRules         Json          @default("{}")
+  knowledgeSourceIds      String[]      @db.Uuid
+  settings                Json          @default("{}")
+  createdById             String?       @db.Uuid
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  deletedAt               DateTime?
+
+  tools AiAgentTool[]
+  runs  AiRun[]
+
+  @@unique([organizationId, name])
+  @@map("ai_agents")
+}
+
+enum AiAgentStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+model AiAgentTool {
+  id          String   @id @default(uuid()) @db.Uuid
+  agentId     String   @db.Uuid
+  agent       AiAgent  @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  toolKey     String
+  name        String
+  description String
+  inputSchema Json
+  config      Json     @default("{}")
+  permissions String[]
+  isEnabled   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([agentId, toolKey])
+  @@map("ai_agent_tools")
+}
+
+model KnowledgeSource {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @db.Uuid
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  type           KnowledgeSourceType
+  status         KnowledgeStatus     @default(PENDING)
+  fileKey        String?
+  url            String?
+  content        String?
+  mimeType       String?
+  chunkCount     Int                 @default(0)
+  error          String?
+  metadata       Json                @default("{}")
+  indexedAt      DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  chunks KnowledgeChunk[]
+
+  @@index([organizationId, status])
+  @@map("knowledge_sources")
+}
+
+enum KnowledgeSourceType {
+  PDF
+  DOCX
+  TEXT
+  MARKDOWN
+  URL
+  FAQ
+}
+
+enum KnowledgeStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+model KnowledgeChunk {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @db.Uuid
+  sourceId       String          @db.Uuid
+  source         KnowledgeSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  index          Int
+  content        String
+  tokenCount     Int             @default(0)
+  embedding      Float[]
+  embeddingModel String?
+  metadata       Json            @default("{}")
+  createdAt      DateTime        @default(now())
+
+  @@unique([sourceId, index])
+  @@index([organizationId])
+  @@map("knowledge_chunks")
+}
+
+model AiRun {
+  id                String        @id @default(uuid()) @db.Uuid
+  organizationId    String        @db.Uuid
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agentId           String        @db.Uuid
+  agent             AiAgent       @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  conversationId    String?       @db.Uuid
+  conversation      Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  status            AiRunStatus   @default(RUNNING)
+  provider          String
+  model             String
+  inputTokens       Int           @default(0)
+  outputTokens      Int           @default(0)
+  costMicros        BigInt        @default(0)
+  toolCalls         Json          @default("[]")
+  retrievedChunkIds String[]      @db.Uuid
+  outcome           String?
+  error             String?
+  latencyMs         Int?
+  createdAt         DateTime      @default(now())
+  finishedAt        DateTime?
+
+  @@index([organizationId, createdAt])
+  @@index([agentId, createdAt])
+  @@map("ai_runs")
+}
+
+enum AiRunStatus {
+  RUNNING
+  COMPLETED
+  ESCALATED
+  FAILED
+}

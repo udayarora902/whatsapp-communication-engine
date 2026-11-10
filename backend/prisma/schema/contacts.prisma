@@ -1,0 +1,186 @@
+model Contact {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phoneE164      String
+  waId           String?
+  email          String?
+  firstName      String?
+  lastName       String?
+  fullName       String?
+  externalId     String?
+  source         String?
+  locale         String?
+  timezone       String?
+  city           String?
+  country        String?
+  attributes     Json         @default("{}")
+  optInStatus    OptInStatus  @default(UNKNOWN)
+  optedInAt      DateTime?
+  optedOutAt     DateTime?
+  lastSeenAt     DateTime?
+  lastMessageAt  DateTime?
+  lifetimeValue  Decimal      @default(0) @db.Decimal(14, 2)
+  orderCount     Int          @default(0)
+  lastOrderId    String?
+  lastOrderAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  erasedAt       DateTime?
+
+  tagAssignments     ContactTagAssignment[]
+  notes              ContactNote[]
+  consents           ConsentRecord[]
+  conversations      Conversation[]
+  messages           Message[]
+  campaignRecipients CampaignRecipient[]
+  executions         WorkflowExecution[]
+
+  @@unique([organizationId, phoneE164])
+  @@unique([organizationId, externalId])
+  @@index([organizationId, email])
+  @@index([organizationId, updatedAt])
+  @@index([organizationId, lastMessageAt])
+  @@map("contacts")
+}
+
+enum OptInStatus {
+  UNKNOWN
+  OPTED_IN
+  OPTED_OUT
+}
+
+model ContactAttributeDefinition {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String
+  label          String
+  type           AttributeType
+  options        Json?
+  isRequired     Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@unique([organizationId, key])
+  @@map("contact_attribute_definitions")
+}
+
+enum AttributeType {
+  STRING
+  NUMBER
+  BOOLEAN
+  DATE
+  ENUM
+  JSON
+}
+
+model ContactTag {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  color          String?
+  createdAt      DateTime     @default(now())
+
+  assignments ContactTagAssignment[]
+
+  @@unique([organizationId, name])
+  @@map("contact_tags")
+}
+
+model ContactTagAssignment {
+  contactId  String     @db.Uuid
+  contact    Contact    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  tagId      String     @db.Uuid
+  tag        ContactTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  assignedAt DateTime   @default(now())
+
+  @@id([contactId, tagId])
+  @@index([tagId])
+  @@map("contact_tag_assignments")
+}
+
+model ContactNote {
+  id        String   @id @default(uuid()) @db.Uuid
+  contactId String   @db.Uuid
+  contact   Contact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  authorId  String?  @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([contactId, createdAt])
+  @@map("contact_notes")
+}
+
+model ConsentRecord {
+  id         String      @id @default(uuid()) @db.Uuid
+  contactId  String      @db.Uuid
+  contact    Contact     @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  channel    ChannelType @default(WHATSAPP)
+  status     OptInStatus
+  source     String
+  evidence   Json?
+  recordedAt DateTime    @default(now())
+
+  @@index([contactId, recordedAt])
+  @@map("consent_records")
+}
+
+model SuppressionEntry {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phoneE164      String
+  reason         String
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, phoneE164])
+  @@map("suppression_entries")
+}
+
+model Segment {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  rules          Json
+  isDynamic      Boolean      @default(true)
+  cachedCount    Int?
+  countedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  campaigns Campaign[]
+
+  @@unique([organizationId, name])
+  @@map("segments")
+}
+
+model ContactImport {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fileKey        String
+  mapping        Json
+  status         ImportStatus @default(PENDING)
+  totalRows      Int          @default(0)
+  importedRows   Int          @default(0)
+  failedRows     Int          @default(0)
+  errors         Json         @default("[]")
+  createdById    String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+  finishedAt     DateTime?
+
+  @@index([organizationId, createdAt])
+  @@map("contact_imports")
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}

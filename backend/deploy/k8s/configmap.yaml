@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: whatsapp-communication-engine-config
+data:
+  NODE_ENV: production
+  PORT: "3000"
+  API_PREFIX: api
+  LOG_LEVEL: info
+  APP_URL: https://api.example.com
+  FRONTEND_URL: https://app.example.com
+  CORS_ORIGINS: https://app.example.com
+  REDIS_KEY_PREFIX: qr
+  STORAGE_DRIVER: s3
+  S3_REGION: ap-south-1
+  S3_BUCKET: whatsapp-communication-engine-media
+  WORKER_CONCURRENCY: "5"
+  WORKER_METRICS_PORT: "9464"
+  METRICS_ENABLED: "true"
+  REQUEST_TIMEOUT_MS: "30000"
+  READINESS_FAILED_JOB_THRESHOLD: "1000"
+  OTEL_ENABLED: "false"
+  OTEL_SERVICE_NAME: whatsapp-communication-engine-backend
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318
+  RETENTION_MESSAGES_DAYS: "730"
+  RETENTION_AUDIT_LOGS_DAYS: "365"
+  RETENTION_WEBHOOK_DELIVERIES_DAYS: "30"
+  RETENTION_INTEGRATION_EVENTS_DAYS: "90"
+  RETENTION_AI_RUNS_DAYS: "180"

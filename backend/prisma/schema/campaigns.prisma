@@ -1,0 +1,95 @@
+model Campaign {
+  id                String           @id @default(uuid()) @db.Uuid
+  organizationId    String           @db.Uuid
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId         String           @db.Uuid
+  channel           Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  templateId        String?          @db.Uuid
+  template          MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  segmentId         String?          @db.Uuid
+  segment           Segment?         @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  name              String
+  description       String?
+  status            CampaignStatus   @default(DRAFT)
+  audience          Json             @default("{}")
+  variableMapping   Json             @default("{}")
+  mediaKey          String?
+  scheduledAt       DateTime?
+  timezone          String?
+  throttlePerSecond Int              @default(20)
+  batchSize         Int              @default(500)
+  requiresApproval  Boolean          @default(false)
+  approvedById      String?          @db.Uuid
+  approvedAt        DateTime?
+  startedAt         DateTime?
+  pausedAt          DateTime?
+  completedAt       DateTime?
+  cancelledAt       DateTime?
+  totalRecipients   Int              @default(0)
+  stats             Json             @default("{}")
+  createdById       String?          @db.Uuid
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  deletedAt         DateTime?
+
+  recipients CampaignRecipient[]
+  messages   Message[]
+
+  @@index([organizationId, status])
+  @@index([status, scheduledAt])
+  @@index([organizationId, startedAt])
+  @@map("campaigns")
+}
+
+enum CampaignStatus {
+  DRAFT
+  PENDING_APPROVAL
+  SCHEDULED
+  QUEUING
+  RUNNING
+  PAUSED
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model CampaignRecipient {
+  id            String                  @id @default(uuid()) @db.Uuid
+  campaignId    String                  @db.Uuid
+  campaign      Campaign                @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId     String                  @db.Uuid
+  contact       Contact                 @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  phoneE164     String
+  variables     Json                    @default("{}")
+  status        CampaignRecipientStatus @default(PENDING)
+  messageId     String?                 @db.Uuid
+  batchNumber   Int                     @default(0)
+  attemptCount  Int                     @default(0)
+  errorCode     String?
+  errorMessage  String?
+  skippedReason String?
+  queuedAt      DateTime?
+  sentAt        DateTime?
+  deliveredAt   DateTime?
+  readAt        DateTime?
+  repliedAt     DateTime?
+  failedAt      DateTime?
+  createdAt     DateTime                @default(now())
+
+  @@unique([campaignId, contactId])
+  @@index([campaignId, status])
+  @@index([campaignId, batchNumber])
+  @@index([messageId])
+  @@map("campaign_recipients")
+}
+
+enum CampaignRecipientStatus {
+  PENDING
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  REPLIED
+  FAILED
+  SKIPPED
+}

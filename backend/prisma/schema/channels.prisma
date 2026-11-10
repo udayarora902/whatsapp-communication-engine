@@ -1,0 +1,147 @@
+model Channel {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  type           ChannelType
+  provider       ProviderKind
+  name           String
+  status         ChannelStatus @default(PENDING)
+  externalId     String?
+  capabilities   Json          @default("{}")
+  settings       Json          @default("{}")
+  lastHealthAt   DateTime?
+  healthDetails  Json?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  whatsappAccount WhatsAppAccount?
+  credentials     ProviderCredential[]
+  templates       MessageTemplate[]
+  conversations   Conversation[]
+  messages        Message[]
+  campaigns       Campaign[]
+
+  @@unique([organizationId, provider, externalId])
+  @@index([organizationId, type])
+  @@map("channels")
+}
+
+enum ChannelType {
+  WHATSAPP
+  SMS
+  EMAIL
+  INSTAGRAM
+  MESSENGER
+}
+
+enum ProviderKind {
+  META_CLOUD
+  EVOLUTION
+  MOCK
+}
+
+enum ChannelStatus {
+  PENDING
+  CONNECTED
+  DISCONNECTED
+  ERROR
+  RESTRICTED
+}
+
+model WhatsAppAccount {
+  id                  String       @id @default(uuid()) @db.Uuid
+  organizationId      String       @db.Uuid
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId           String       @unique @db.Uuid
+  channel             Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  wabaId              String?
+  businessId          String?
+  qualityRating       String?
+  messagingTier       String?
+  accountReviewStatus String?
+  webhookSubscribed   Boolean      @default(false)
+  metadata            Json         @default("{}")
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  phoneNumbers WhatsAppPhoneNumber[]
+
+  @@index([organizationId])
+  @@map("whatsapp_accounts")
+}
+
+model WhatsAppPhoneNumber {
+  id                 String          @id @default(uuid()) @db.Uuid
+  accountId          String          @db.Uuid
+  account            WhatsAppAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  phoneNumberId      String
+  displayPhoneNumber String
+  verifiedName       String?
+  qualityRating      String?
+  messagingLimitTier String?
+  status             String?
+  isDefault          Boolean         @default(false)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@unique([accountId, phoneNumberId])
+  @@map("whatsapp_phone_numbers")
+}
+
+model ProviderCredential {
+  id         String    @id @default(uuid()) @db.Uuid
+  channelId  String    @db.Uuid
+  channel    Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  kind       String
+  ciphertext String
+  keyVersion Int       @default(1)
+  expiresAt  DateTime?
+  rotatedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([channelId, kind])
+  @@map("provider_credentials")
+}
+
+model MessageTemplate {
+  id              String           @id @default(uuid()) @db.Uuid
+  organizationId  String           @db.Uuid
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId       String           @db.Uuid
+  channel         Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  externalId      String?
+  name            String
+  language        String
+  category        TemplateCategory
+  status          TemplateStatus   @default(DRAFT)
+  components      Json
+  variables       Json             @default("[]")
+  rejectionReason String?
+  qualityScore    String?
+  syncedAt        DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  campaigns Campaign[]
+
+  @@unique([channelId, name, language])
+  @@index([organizationId, status])
+  @@map("message_templates")
+}
+
+enum TemplateCategory {
+  MARKETING
+  UTILITY
+  AUTHENTICATION
+}
+
+enum TemplateStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+  DISABLED
+}

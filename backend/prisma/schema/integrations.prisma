@@ -1,0 +1,113 @@
+model Integration {
+  id                      String              @id @default(uuid()) @db.Uuid
+  organizationId          String              @db.Uuid
+  organization            Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  provider                IntegrationProvider
+  name                    String
+  status                  IntegrationStatus   @default(PENDING)
+  authType                String
+  credentialsCiphertext   String?
+  keyVersion              Int                 @default(1)
+  config                  Json                @default("{}")
+  externalAccountId       String?
+  webhookSecretCiphertext String?
+  lastSyncAt              DateTime?
+  lastHealthAt            DateTime?
+  healthDetails           Json?
+  createdById             String?             @db.Uuid
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+  deletedAt               DateTime?
+
+  events IntegrationEvent[]
+
+  @@unique([organizationId, provider, externalAccountId])
+  @@index([organizationId, provider])
+  @@map("integrations")
+}
+
+enum IntegrationProvider {
+  SHOPIFY
+  WOOCOMMERCE
+  RAZORPAY
+  STRIPE
+  GENERIC_REST
+  GENERIC_WEBHOOK
+  SMTP
+  GOOGLE_SHEETS
+}
+
+enum IntegrationStatus {
+  PENDING
+  CONNECTED
+  ERROR
+  DISCONNECTED
+}
+
+model IntegrationEvent {
+  id              String      @id @default(uuid()) @db.Uuid
+  integrationId   String      @db.Uuid
+  integration     Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+  externalEventId String?
+  eventType       String
+  payload         Json
+  status          String      @default("RECEIVED")
+  error           String?
+  receivedAt      DateTime    @default(now())
+  processedAt     DateTime?
+
+  @@unique([integrationId, externalEventId])
+  @@index([integrationId, receivedAt])
+  @@index([eventType, status])
+  @@map("integration_events")
+}
+
+model WebhookSubscription {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  url              String
+  events           String[]
+  secretCiphertext String
+  isActive         Boolean      @default(true)
+  description      String?
+  failureCount     Int          @default(0)
+  lastDeliveredAt  DateTime?
+  disabledAt       DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  deliveries WebhookDelivery[]
+
+  @@index([organizationId, isActive])
+  @@map("webhook_subscriptions")
+}
+
+model WebhookDelivery {
+  id             String              @id @default(uuid()) @db.Uuid
+  subscriptionId String              @db.Uuid
+  subscription   WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  eventId        String              @db.Uuid
+  eventType      String
+  payload        Json
+  status         DeliveryStatus      @default(PENDING)
+  attemptCount   Int                 @default(0)
+  responseStatus Int?
+  responseBody   String?
+  error          String?
+  nextAttemptAt  DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([subscriptionId, eventId])
+  @@index([status, nextAttemptAt])
+  @@map("webhook_deliveries")
+}
+
+enum DeliveryStatus {
+  PENDING
+  DELIVERED
+  FAILED
+  EXHAUSTED
+}

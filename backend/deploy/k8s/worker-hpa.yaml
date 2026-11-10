@@ -1,0 +1,23 @@
+# CPU based scaling as a starting point. Queue depth (whatsapp_communication_engine_queue_jobs) is the better
+# signal once a metrics adapter such as KEDA or prometheus-adapter is installed.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: whatsapp-communication-engine-worker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: whatsapp-communication-engine-worker
+  minReplicas: 1
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300

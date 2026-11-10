@@ -1,0 +1,22 @@
+{
+  "data": [
+    {
+      "verified_name": "Acme Retail",
+      "code_verification_status": "VERIFIED",
+      "display_phone_number": "+91 98111 11111",
+      "quality_rating": "GREEN",
+      "messaging_limit_tier": "TIER_1K",
+      "status": "CONNECTED",
+      "id": "106540352242922"
+    },
+    {
+      "verified_name": "Acme Support",
+      "code_verification_status": "NOT_VERIFIED",
+      "display_phone_number": "+91 98222 22222",
+      "quality_rating": "UNKNOWN",
+      "status": "PENDING",
+      "id": "106540352242923"
+    }
+  ],
+  "paging": { "cursors": { "before": "QVFIUk1", "after": "QVFIUkZA" } }
+}

@@ -1,0 +1,260 @@
+model Conversation {
+  id                      String             @id @default(uuid()) @db.Uuid
+  organizationId          String             @db.Uuid
+  organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId               String             @db.Uuid
+  channel                 Channel            @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  contactId               String             @db.Uuid
+  contact                 Contact            @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  status                  ConversationStatus @default(OPEN)
+  priority                Priority           @default(NORMAL)
+  assigneeId              String?            @db.Uuid
+  teamId                  String?            @db.Uuid
+  team                    Team?              @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  subject                 String?
+  lastMessageAt           DateTime?
+  lastInboundAt           DateTime?
+  lastOutboundAt          DateTime?
+  unreadCount             Int                @default(0)
+  firstResponseAt         DateTime?
+  resolvedAt              DateTime?
+  slaDueAt                DateTime?
+  snoozedUntil            DateTime?
+  firstResponseBreachedAt DateTime?
+  resolutionDueAt         DateTime?
+  resolutionBreachedAt    DateTime?
+  aiHandling              Boolean            @default(false)
+  aiAgentId               String?            @db.Uuid
+  metadata                Json               @default("{}")
+  version                 Int                @default(1)
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+
+  messages    Message[]
+  assignments ConversationAssignment[]
+  notes       ConversationNote[]
+  labels      ConversationLabelAssignment[]
+  aiRuns      AiRun[]
+
+  @@index([organizationId, status, lastMessageAt])
+  @@index([organizationId, assigneeId, status])
+  @@index([organizationId, contactId])
+  @@index([channelId, contactId, status])
+  @@index([status, snoozedUntil])
+  @@index([status, slaDueAt])
+  @@index([status, resolutionDueAt])
+  @@map("conversations")
+}
+
+enum ConversationStatus {
+  OPEN
+  PENDING
+  SNOOZED
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model Message {
+  id                String           @id @default(uuid()) @db.Uuid
+  organizationId    String           @db.Uuid
+  organization      Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId         String           @db.Uuid
+  channel           Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  conversationId    String           @db.Uuid
+  conversation      Conversation     @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contactId         String           @db.Uuid
+  contact           Contact          @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  provider          ProviderKind
+  providerMessageId String?
+  direction         MessageDirection
+  type              MessageType
+  status            MessageStatus    @default(QUEUED)
+  body              String?
+  payload           Json             @default("{}")
+  mediaKey          String?
+  mediaMimeType     String?
+  templateId        String?          @db.Uuid
+  campaignId        String?          @db.Uuid
+  campaign          Campaign?        @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  executionId       String?          @db.Uuid
+  senderUserId      String?          @db.Uuid
+  senderType        ActorType        @default(USER)
+  idempotencyKey    String?
+  errorCode         String?
+  errorMessage      String?
+  providerResponse  Json?
+  attemptCount      Int              @default(0)
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  events MessageEvent[]
+
+  @@unique([organizationId, idempotencyKey])
+  @@unique([channelId, providerMessageId])
+  @@index([conversationId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([campaignId, status])
+  @@map("messages")
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageType {
+  TEXT
+  TEMPLATE
+  IMAGE
+  VIDEO
+  DOCUMENT
+  AUDIO
+  STICKER
+  LOCATION
+  CONTACTS
+  INTERACTIVE
+  REACTION
+  SYSTEM
+  UNKNOWN
+}
+
+enum MessageStatus {
+  QUEUED
+  SENDING
+  ACCEPTED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  RECEIVED
+}
+
+model MessageEvent {
+  id              String        @id @default(uuid()) @db.Uuid
+  messageId       String        @db.Uuid
+  message         Message       @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  status          MessageStatus
+  providerEventId String?
+  payload         Json?
+  occurredAt      DateTime
+  createdAt       DateTime      @default(now())
+
+  @@unique([messageId, status, occurredAt])
+  @@index([messageId])
+  @@map("message_events")
+}
+
+model Team {
+  id                 String             @id @default(uuid()) @db.Uuid
+  organizationId     String             @db.Uuid
+  organization       Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name               String
+  description        String?
+  assignmentStrategy AssignmentStrategy @default(ROUND_ROBIN)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  members       TeamMember[]
+  conversations Conversation[]
+
+  @@unique([organizationId, name])
+  @@map("teams")
+}
+
+enum AssignmentStrategy {
+  MANUAL
+  ROUND_ROBIN
+  LEAST_BUSY
+}
+
+model TeamMember {
+  teamId    String   @db.Uuid
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isLead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@id([teamId, userId])
+  @@map("team_members")
+}
+
+model ConversationAssignment {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  assigneeId     String?      @db.Uuid
+  assignee       User?        @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  teamId         String?      @db.Uuid
+  assignedById   String?      @db.Uuid
+  reason         String?
+  assignedAt     DateTime     @default(now())
+  unassignedAt   DateTime?
+
+  @@index([conversationId, assignedAt])
+  @@map("conversation_assignments")
+}
+
+model ConversationNote {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorId       String       @db.Uuid
+  author         User         @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body           String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("conversation_notes")
+}
+
+model ConversationLabel {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  color          String?
+  createdAt      DateTime     @default(now())
+
+  assignments ConversationLabelAssignment[]
+
+  @@unique([organizationId, name])
+  @@map("conversation_labels")
+}
+
+model ConversationLabelAssignment {
+  conversationId String            @db.Uuid
+  conversation   Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  labelId        String            @db.Uuid
+  label          ConversationLabel @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now())
+
+  @@id([conversationId, labelId])
+  @@map("conversation_label_assignments")
+}
+
+model SavedReply {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  shortcut       String
+  title          String
+  body           String
+  createdById    String?      @db.Uuid
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, shortcut])
+  @@map("saved_replies")
+}

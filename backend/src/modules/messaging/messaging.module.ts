@@ -1,0 +1,48 @@
+import { Module } from '@nestjs/common';
+import { BillingModule } from '../billing/billing.module';
+import { ChannelsModule } from '../channels/channels.module';
+import { ContactsModule } from '../contacts/contacts.module';
+import { TemplatesModule } from '../templates/templates.module';
+import { ChannelRateLimiterService } from './channel-rate-limiter.service';
+import { ConversationsCoreService } from './conversations-core.service';
+import { InboundMessageHandler } from './inbound-message.handler';
+import { MediaDownloadHandler } from './media-download.handler';
+import { MediaController } from './media.controller';
+import { MediaService } from './media.service';
+import { MessagesQueryService } from './messages-query.service';
+import { MessagesController } from './messages.controller';
+import { MessagingService } from './messaging.service';
+import { OutboundPayloadBuilder } from './outbound-payload.builder';
+import { OutboundSendHandler } from './outbound-send.handler';
+import { StatusUpdateHandler } from './status-update.handler';
+import { WebhookDispatchService } from './webhook-dispatch.service';
+import { WebhooksController } from './webhooks.controller';
+
+@Module({
+  imports: [ChannelsModule, TemplatesModule, ContactsModule, BillingModule],
+  controllers: [MessagesController, MediaController, WebhooksController],
+  providers: [
+    MessagingService,
+    ConversationsCoreService,
+    MessagesQueryService,
+    MediaService,
+    MediaDownloadHandler,
+    ChannelRateLimiterService,
+    OutboundPayloadBuilder,
+    OutboundSendHandler,
+    InboundMessageHandler,
+    StatusUpdateHandler,
+    WebhookDispatchService,
+  ],
+  exports: [
+    MessagingService,
+    ConversationsCoreService,
+    MediaService,
+    MediaDownloadHandler,
+    OutboundSendHandler,
+    WebhookDispatchService,
+    ChannelsModule,
+    TemplatesModule,
+  ],
+})
+export class MessagingModule {}

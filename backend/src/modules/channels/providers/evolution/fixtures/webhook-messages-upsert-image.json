@@ -1,0 +1,28 @@
+{
+  "event": "messages.upsert",
+  "instance": "qr-3f1c2d4e-0000-4000-8000-000000000001",
+  "data": {
+    "key": {
+      "remoteJid": "919855555555@s.whatsapp.net",
+      "fromMe": false,
+      "id": "3EB0C767D26A1D8C"
+    },
+    "pushName": "Asha",
+    "message": {
+      "imageMessage": {
+        "url": "https://mmg.whatsapp.net/o1/v/t62.7118-24/f1/m231/up-oil-image.enc",
+        "mimetype": "image/jpeg",
+        "caption": "Damaged box",
+        "fileSha256": "q6l3bXYQ0s2jH9nQ3k8GmJ8sR1y5u2v4w6x8z0a2b4c=",
+        "fileLength": "48213",
+        "height": 1280,
+        "width": 960,
+        "mediaKey": "kYh7W4oQnH2n0sQm3vYwqZ9y8x7w6v5u4t3s2r1q0p0=",
+        "jpegThumbnail": "/9j/4AAQSkZJRgABAQAAAQABAAD"
+      }
+    },
+    "messageType": "imageMessage",
+    "messageTimestamp": 1764670200
+  },
+  "apikey": "B9F3C2A1D4E5F60718293A4B5C6D7E8F"
+}

@@ -1,0 +1,17 @@
+{
+  "data": {
+    "app_id": "670843887433847",
+    "type": "SYSTEM_USER",
+    "application": "WhatsApp Communication Engine",
+    "data_access_expires_at": 0,
+    "expires_at": 0,
+    "is_valid": true,
+    "issued_at": 1764000000,
+    "scopes": ["whatsapp_business_management", "whatsapp_business_messaging", "public_profile"],
+    "granular_scopes": [
+      { "scope": "whatsapp_business_management", "target_ids": ["102290129340398"] },
+      { "scope": "whatsapp_business_messaging", "target_ids": ["102290129340398"] }
+    ],
+    "user_id": "122101234567890123"
+  }
+}

@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: whatsapp-communication-engine-worker
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: whatsapp-communication-engine-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: whatsapp-communication-engine-worker
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9464"
+        prometheus.io/path: /metrics
+    spec:
+      # BullMQ workers get up to 30 seconds to finish active jobs after SIGTERM.
+      terminationGracePeriodSeconds: 45
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: whatsapp-communication-engine-backend
+          command: ["node", "dist/worker.main.js"]
+          ports:
+            - name: metrics
+              containerPort: 9464
+          envFrom:
+            - configMapRef:
+                name: whatsapp-communication-engine-config
+            - secretRef:
+                name: whatsapp-communication-engine-secrets
+          env:
+            - name: HEALTHCHECK_PORT
+              value: "9464"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 768Mi }
+          # The worker has no readiness concept for traffic; liveness uses its metrics server.
+          livenessProbe:
+            httpGet: { path: /health/live, port: metrics }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+      volumes:
+        - name: tmp
+          emptyDir: {}

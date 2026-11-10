@@ -1,0 +1,10 @@
+{
+  "key": {
+    "remoteJid": "919811111111@s.whatsapp.net",
+    "fromMe": true,
+    "id": "BAE594145F4C59B4"
+  },
+  "message": { "extendedTextMessage": { "text": "Hello from WhatsApp Communication Engine" } },
+  "messageTimestamp": "1764670000",
+  "status": "PENDING"
+}

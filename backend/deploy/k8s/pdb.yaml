@@ -1,0 +1,19 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: whatsapp-communication-engine-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: whatsapp-communication-engine-api
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: whatsapp-communication-engine-worker
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: whatsapp-communication-engine-worker

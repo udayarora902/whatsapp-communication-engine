@@ -1,0 +1,106 @@
+model Notification {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?      @db.Uuid
+  type           String
+  title          String
+  body           String?
+  data           Json         @default("{}")
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  reads NotificationRead[]
+
+  @@index([organizationId, userId, readAt])
+  @@index([organizationId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationRead {
+  notificationId String       @db.Uuid
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String       @db.Uuid
+  readAt         DateTime     @default(now())
+
+  @@id([notificationId, userId])
+  @@index([userId])
+  @@map("notification_reads")
+}
+
+model ProcessedWebhookEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  source          String
+  externalEventId String
+  organizationId  String?  @db.Uuid
+  receivedAt      DateTime @default(now())
+
+  @@unique([source, externalEventId])
+  @@index([receivedAt])
+  @@map("processed_webhook_events")
+}
+
+model DataRequest {
+  id             String            @id @default(uuid()) @db.Uuid
+  organizationId String            @db.Uuid
+  contactId      String?           @db.Uuid
+  type           DataRequestType
+  status         DataRequestStatus @default(PENDING)
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  requestedById  String?           @db.Uuid
+  resultFileKey  String?
+  error          String?
+  createdAt      DateTime          @default(now())
+  completedAt    DateTime?
+
+  @@index([organizationId, createdAt])
+  @@map("data_requests")
+}
+
+enum DataRequestType {
+  EXPORT
+  ERASURE
+}
+
+enum DataRequestStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model IdempotencyKey {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  key            String
+  scope          String
+  requestHash    String
+  responseStatus Int?
+  responseBody   Json?
+  lockedAt       DateTime     @default(now())
+  completedAt    DateTime?
+  expiresAt      DateTime
+
+  @@unique([organizationId, scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+model OutboxEvent {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  eventType      String
+  aggregateType  String
+  aggregateId    String
+  payload        Json
+  publishedAt    DateTime?
+  attemptCount   Int          @default(0)
+  error          String?
+  createdAt      DateTime     @default(now())
+
+  @@index([publishedAt, createdAt])
+  @@index([organizationId, eventType, createdAt])
+  @@map("outbox_events")
+}

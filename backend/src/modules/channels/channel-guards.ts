@@ -1,0 +1,41 @@
+import { HttpStatus } from '@nestjs/common';
+import { Channel, ChannelStatus, ProviderKind } from '@prisma/client';
+import { DomainError, InvalidStateDomainError } from '../../common/errors/domain.errors';
+import { asRecord } from './channel-credentials.service';
+
+// Used before enqueueing so callers get a synchronous, typed error instead of a dead letter job.
+export function assertChannelUsable(channel: Channel, capability?: string): void {
+  if (channel.status !== ChannelStatus.CONNECTED) {
+    throw new InvalidStateDomainError(`Channel is ${channel.status.toLowerCase()}`, {
+      code: 'CHANNEL_NOT_CONNECTED',
+      channelId: channel.id,
+      status: channel.status,
+    });
+  }
+  if (capability && asRecord(channel.capabilities)[capability] !== true) {
+    throw new DomainError(
+      'CAPABILITY_NOT_SUPPORTED',
+      `Channel does not support ${capability} messages`,
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      { channelId: channel.id, capability },
+    );
+  }
+}
+
+// Unofficial providers are always labelled as such in responses, whatever was stored at creation,
+// so a stale capabilities row can never present an EVOLUTION channel as template capable.
+export function presentChannel<T extends Channel>(channel: T): T {
+  if (channel.provider !== ProviderKind.EVOLUTION) {
+    return channel;
+  }
+  return {
+    ...channel,
+    capabilities: {
+      ...asRecord(channel.capabilities),
+      unofficial: true,
+      template: false,
+      templateManagement: false,
+      interactive: false,
+    },
+  };
+}
