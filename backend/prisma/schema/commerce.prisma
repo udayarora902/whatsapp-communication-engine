@@ -1,0 +1,101 @@
+model ProductCatalog {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  source         CatalogSource @default(MANUAL)
+  integrationId  String?       @db.Uuid
+  channelId      String?       @db.Uuid
+  metaCatalogId  String?
+  currency       String        @default("INR")
+  lastSyncedAt   DateTime?
+  lastMetaSyncAt DateTime?
+  syncStatus     String?
+  syncError      String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  products Product[]
+
+  @@index([organizationId])
+  @@map("product_catalogs")
+}
+
+enum CatalogSource {
+  MANUAL
+  SHOPIFY
+  WOOCOMMERCE
+}
+
+model Product {
+  id             String         @id @default(uuid()) @db.Uuid
+  organizationId String         @db.Uuid
+  catalogId      String         @db.Uuid
+  catalog        ProductCatalog @relation(fields: [catalogId], references: [id], onDelete: Cascade)
+  retailerId     String
+  externalId     String?
+  title          String
+  description    String?
+  priceMinor     Int
+  salePriceMinor Int?
+  currency       String
+  imageUrl       String?
+  url            String?
+  brand          String?
+  availability   String         @default("in stock")
+  inventory      Int?
+  isActive       Boolean        @default(true)
+  metaSyncedAt   DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@unique([catalogId, retailerId])
+  @@index([organizationId, updatedAt])
+  @@map("products")
+}
+
+model WhatsAppFlow {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId        String       @db.Uuid
+  metaFlowId       String?
+  name             String
+  categories       String[]
+  status           FlowStatus   @default(DRAFT)
+  definition       Json
+  validationErrors Json?
+  publishedAt      DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  responses FlowResponse[]
+
+  @@unique([channelId, name])
+  @@index([organizationId, status])
+  @@map("whatsapp_flows")
+}
+
+enum FlowStatus {
+  DRAFT
+  PUBLISHED
+  DEPRECATED
+}
+
+model FlowResponse {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  flowId         String?       @db.Uuid
+  flow           WhatsAppFlow? @relation(fields: [flowId], references: [id], onDelete: SetNull)
+  conversationId String        @db.Uuid
+  contactId      String        @db.Uuid
+  messageId      String        @db.Uuid
+  flowToken      String?
+  response       Json
+  receivedAt     DateTime      @default(now())
+
+  @@unique([messageId])
+  @@index([organizationId, receivedAt])
+  @@index([flowId, receivedAt])
+  @@map("flow_responses")
+}

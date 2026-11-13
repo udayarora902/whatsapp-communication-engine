@@ -1,0 +1,157 @@
+model TrackedLink {
+  id                  String       @id @default(uuid()) @db.Uuid
+  organizationId      String       @db.Uuid
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  code                String       @unique
+  targetUrl           String
+  campaignId          String?      @db.Uuid
+  variantKey          String?
+  contactId           String?      @db.Uuid
+  messageId           String?      @db.Uuid
+  workflowExecutionId String?      @db.Uuid
+  utm                 Json         @default("{}")
+  clickCount          Int          @default(0)
+  firstClickedAt      DateTime?
+  lastClickedAt       DateTime?
+  expiresAt           DateTime?
+  createdAt           DateTime     @default(now())
+
+  clicks LinkClick[]
+
+  @@index([organizationId, createdAt])
+  @@index([campaignId])
+  @@index([contactId])
+  @@map("tracked_links")
+}
+
+model LinkClick {
+  id             String      @id @default(uuid()) @db.Uuid
+  organizationId String      @db.Uuid
+  linkId         String      @db.Uuid
+  link           TrackedLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  contactId      String?     @db.Uuid
+  campaignId     String?     @db.Uuid
+  ipHash         String?
+  userAgent      String?
+  referer        String?
+  isBot          Boolean     @default(false)
+  clickedAt      DateTime    @default(now())
+
+  @@index([organizationId, clickedAt])
+  @@index([linkId, clickedAt])
+  @@index([campaignId, clickedAt])
+  @@map("link_clicks")
+}
+
+model WhatsAppEntryLink {
+  id                String       @id @default(uuid()) @db.Uuid
+  organizationId    String       @db.Uuid
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId         String       @db.Uuid
+  name              String
+  slug              String       @unique
+  prefilledText     String?
+  tagNames          String[]
+  utm               Json         @default("{}")
+  clickCount        Int          @default(0)
+  conversationCount Int          @default(0)
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@map("whatsapp_entry_links")
+}
+
+model ChatWidget {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  channelId      String       @db.Uuid
+  name           String
+  publicKey      String       @unique
+  allowedOrigins String[]
+  settings       Json         @default("{}")
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@map("chat_widgets")
+}
+
+model AutoReplyRule {
+  id                       String         @id @default(uuid()) @db.Uuid
+  organizationId           String         @db.Uuid
+  organization             Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                     String
+  matchType                AutoReplyMatch
+  keywords                 String[]
+  channelIds               String[]       @db.Uuid
+  response                 Json
+  priority                 Int            @default(100)
+  cooldownMinutes          Int            @default(60)
+  onlyOutsideBusinessHours Boolean        @default(false)
+  actions                  Json           @default("{}")
+  isActive                 Boolean        @default(true)
+  matchCount               Int            @default(0)
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+
+  @@index([organizationId, isActive, priority])
+  @@map("auto_reply_rules")
+}
+
+enum AutoReplyMatch {
+  EXACT
+  CONTAINS
+  STARTS_WITH
+  REGEX
+  ANY
+}
+
+model CsatResponse {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversationId String       @db.Uuid
+  contactId      String       @db.Uuid
+  assigneeId     String?      @db.Uuid
+  teamId         String?      @db.Uuid
+  rating         Int?
+  comment        String?
+  status         CsatStatus   @default(SENT)
+  sentAt         DateTime     @default(now())
+  respondedAt    DateTime?
+  expiresAt      DateTime
+
+  @@unique([conversationId, sentAt])
+  @@index([organizationId, sentAt])
+  @@index([contactId, status])
+  @@map("csat_responses")
+}
+
+enum CsatStatus {
+  SENT
+  AWAITING_COMMENT
+  COMPLETED
+  EXPIRED
+}
+
+model CampaignVariant {
+  id              String   @id @default(uuid()) @db.Uuid
+  campaignId      String   @db.Uuid
+  campaign        Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  key             String
+  name            String
+  templateId      String?  @db.Uuid
+  variableMapping Json     @default("{}")
+  mediaKey        String?
+  weight          Int      @default(50)
+  isWinner        Boolean  @default(false)
+  stats           Json     @default("{}")
+  createdAt       DateTime @default(now())
+
+  @@unique([campaignId, key])
+  @@map("campaign_variants")
+}

@@ -19,6 +19,10 @@ model Campaign {
   throttlePerSecond Int              @default(20)
   batchSize         Int              @default(500)
   requiresApproval  Boolean          @default(false)
+  abTest            Json?
+  winnerSelectedAt  DateTime?
+  trackLinks        Boolean          @default(true)
+  sourceCampaignId  String?          @db.Uuid
   approvedById      String?          @db.Uuid
   approvedAt        DateTime?
   startedAt         DateTime?
@@ -32,8 +36,9 @@ model Campaign {
   updatedAt         DateTime         @updatedAt
   deletedAt         DateTime?
 
-  recipients CampaignRecipient[]
-  messages   Message[]
+  recipients       CampaignRecipient[]
+  messages         Message[]
+  campaignVariants CampaignVariant[]
 
   @@index([organizationId, status])
   @@index([status, scheduledAt])
@@ -73,12 +78,18 @@ model CampaignRecipient {
   deliveredAt   DateTime?
   readAt        DateTime?
   repliedAt     DateTime?
+  variantKey    String?
+  clickedAt     DateTime?
+  convertedAt   DateTime?
+  revenueMinor  Int?
   failedAt      DateTime?
   createdAt     DateTime                @default(now())
 
   @@unique([campaignId, contactId])
   @@index([campaignId, status])
   @@index([campaignId, batchNumber])
+  @@index([campaignId, variantKey, status])
+  @@index([contactId, campaignId])
   @@index([messageId])
   @@map("campaign_recipients")
 }

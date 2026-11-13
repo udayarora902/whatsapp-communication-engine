@@ -71,6 +71,11 @@ export interface AppConfig {
     trialEndBehavior: 'downgrade_free' | 'expire';
     pastDueGraceDays: number;
   };
+  growth: {
+    shortLinkBaseUrl: string;
+    ipHashSalt: string;
+    widgetScriptUrl: string;
+  };
 }
 
 function bool(value: string | undefined, fallback: boolean): boolean {
@@ -168,5 +173,10 @@ export default (): AppConfig => ({
   billing: {
     trialEndBehavior: process.env.TRIAL_END_BEHAVIOR === 'expire' ? 'expire' : 'downgrade_free',
     pastDueGraceDays: int(process.env.PAST_DUE_GRACE_DAYS, 7),
+  },
+  growth: {
+    shortLinkBaseUrl: process.env.SHORT_LINK_BASE_URL ?? `${process.env.APP_URL ?? 'http://localhost:3000'}/l`,
+    ipHashSalt: process.env.IP_HASH_SALT ?? 'change-me-ip-hash-salt',
+    widgetScriptUrl: process.env.WIDGET_SCRIPT_URL ?? `${process.env.APP_URL ?? 'http://localhost:3000'}/widget/v1.js`,
   },
 });

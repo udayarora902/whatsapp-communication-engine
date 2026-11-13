@@ -1,0 +1,41 @@
+model SsoConnection {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @db.Uuid
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  protocol         SsoProtocol
+  name             String
+  domains          String[]
+  configCiphertext String
+  defaultRoleKey   String       @default("read_only")
+  enforced         Boolean      @default(false)
+  autoProvision    Boolean      @default(true)
+  isActive         Boolean      @default(true)
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  identities UserIdentity[]
+
+  @@index([organizationId])
+  @@map("sso_connections")
+}
+
+enum SsoProtocol {
+  OIDC
+  SAML
+}
+
+model UserIdentity {
+  id           String        @id @default(uuid()) @db.Uuid
+  userId       String        @db.Uuid
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId String        @db.Uuid
+  connection   SsoConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  subject      String
+  email        String
+  lastLoginAt  DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@unique([connectionId, subject])
+  @@index([userId])
+  @@map("user_identities")
+}

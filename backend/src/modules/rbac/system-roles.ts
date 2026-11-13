@@ -20,6 +20,8 @@ const readOnly: Permission[] = [
   PERMISSIONS.AI_AGENTS_READ,
   PERMISSIONS.INTEGRATIONS_READ,
   PERMISSIONS.ANALYTICS_READ,
+  PERMISSIONS.GROWTH_READ,
+  PERMISSIONS.CATALOG_READ,
 ];
 
 const adminPermissions = ALL_PERMISSIONS.filter((p) => p !== PERMISSIONS.ORG_DELETE);
@@ -48,6 +50,8 @@ export const SYSTEM_ROLES: SystemRoleDefinition[] = [
       PERMISSIONS.TEMPLATES_MANAGE,
       ...PERMISSION_GROUPS.automations,
       PERMISSIONS.ANALYTICS_EXPORT,
+      ...PERMISSION_GROUPS.growth,
+      ...PERMISSION_GROUPS.commerce,
     ],
   },
   {

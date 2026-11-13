@@ -40,6 +40,12 @@ export const PERMISSIONS = {
   WEBHOOKS_MANAGE: 'webhooks:manage',
   ANALYTICS_READ: 'analytics:read',
   ANALYTICS_EXPORT: 'analytics:export',
+  GROWTH_READ: 'growth:read',
+  GROWTH_MANAGE: 'growth:manage',
+  CATALOG_READ: 'catalog:read',
+  CATALOG_MANAGE: 'catalog:manage',
+  SSO_MANAGE: 'sso:manage',
+  AGENCY_MANAGE: 'agency:manage',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -94,6 +100,9 @@ export const PERMISSION_GROUPS: Record<string, Permission[]> = {
     PERMISSIONS.WEBHOOKS_MANAGE,
   ],
   analytics: [PERMISSIONS.ANALYTICS_READ, PERMISSIONS.ANALYTICS_EXPORT],
+  growth: [PERMISSIONS.GROWTH_READ, PERMISSIONS.GROWTH_MANAGE],
+  commerce: [PERMISSIONS.CATALOG_READ, PERMISSIONS.CATALOG_MANAGE],
+  enterprise: [PERMISSIONS.SSO_MANAGE, PERMISSIONS.AGENCY_MANAGE],
 };
 
 export const API_KEY_SCOPES: Permission[] = [
@@ -111,4 +120,7 @@ export const API_KEY_SCOPES: Permission[] = [
   PERMISSIONS.TEMPLATES_READ,
   PERMISSIONS.WEBHOOKS_MANAGE,
   PERMISSIONS.ANALYTICS_READ,
+  PERMISSIONS.GROWTH_READ,
+  PERMISSIONS.CATALOG_READ,
+  PERMISSIONS.CATALOG_MANAGE,
 ];

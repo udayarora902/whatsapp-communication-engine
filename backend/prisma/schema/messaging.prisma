@@ -20,6 +20,9 @@ model Conversation {
   resolvedAt              DateTime?
   slaDueAt                DateTime?
   snoozedUntil            DateTime?
+  referral                Json?
+  referralSourceId        String?
+  entryLinkId             String?            @db.Uuid
   firstResponseBreachedAt DateTime?
   resolutionDueAt         DateTime?
   resolutionBreachedAt    DateTime?
@@ -41,6 +44,7 @@ model Conversation {
   @@index([organizationId, contactId])
   @@index([channelId, contactId, status])
   @@index([status, snoozedUntil])
+  @@index([organizationId, referralSourceId])
   @@index([status, slaDueAt])
   @@index([status, resolutionDueAt])
   @@map("conversations")

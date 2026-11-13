@@ -27,6 +27,7 @@ model User {
   assignments        ConversationAssignment[]
   notes              ConversationNote[]
   teamMemberships    TeamMember[]
+  userIdentities     UserIdentity[]
 
   @@map("users")
 }
@@ -70,52 +71,65 @@ model RefreshSession {
 }
 
 model Organization {
-  id        String    @id @default(uuid()) @db.Uuid
-  name      String
-  slug      String    @unique
-  timezone  String    @default("Asia/Kolkata")
-  country   String    @default("IN")
-  settings  Json      @default("{}")
-  isActive  Boolean   @default(true)
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  deletedAt DateTime?
+  id                   String           @id @default(uuid()) @db.Uuid
+  name                 String
+  slug                 String           @unique
+  timezone             String           @default("Asia/Kolkata")
+  country              String           @default("IN")
+  settings             Json             @default("{}")
+  kind                 OrganizationKind @default(STANDARD)
+  parentOrganizationId String?          @db.Uuid
+  parentOrganization   Organization?    @relation("AgencyClients", fields: [parentOrganizationId], references: [id], onDelete: SetNull)
+  clientOrganizations  Organization[]   @relation("AgencyClients")
+  isActive             Boolean          @default(true)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  deletedAt            DateTime?
 
-  members          OrganizationMember[]
-  roles            Role[]
-  invitations      Invitation[]
-  apiKeys          ApiKey[]
-  auditLogs        AuditLog[]
-  channels         Channel[]
-  whatsappAccounts WhatsAppAccount[]
-  templates        MessageTemplate[]
-  contacts         Contact[]
-  tags             ContactTag[]
-  attributeDefs    ContactAttributeDefinition[]
-  segments         Segment[]
-  suppressions     SuppressionEntry[]
-  contactImports   ContactImport[]
-  campaigns        Campaign[]
-  conversations    Conversation[]
-  messages         Message[]
-  teams            Team[]
-  savedReplies     SavedReply[]
-  labels           ConversationLabel[]
-  workflows        Workflow[]
-  executions       WorkflowExecution[]
-  aiAgents         AiAgent[]
-  knowledgeSources KnowledgeSource[]
-  aiRuns           AiRun[]
-  integrations     Integration[]
-  webhookSubs      WebhookSubscription[]
-  subscription     Subscription?
-  usageLedger      UsageLedgerEntry[]
-  invoices         Invoice[]
-  notifications    Notification[]
-  idempotencyKeys  IdempotencyKey[]
-  outboxEvents     OutboxEvent[]
-  dataRequests     DataRequest[]
+  members            OrganizationMember[]
+  roles              Role[]
+  invitations        Invitation[]
+  apiKeys            ApiKey[]
+  auditLogs          AuditLog[]
+  channels           Channel[]
+  whatsappAccounts   WhatsAppAccount[]
+  templates          MessageTemplate[]
+  contacts           Contact[]
+  tags               ContactTag[]
+  attributeDefs      ContactAttributeDefinition[]
+  segments           Segment[]
+  suppressions       SuppressionEntry[]
+  contactImports     ContactImport[]
+  campaigns          Campaign[]
+  conversations      Conversation[]
+  messages           Message[]
+  teams              Team[]
+  savedReplies       SavedReply[]
+  labels             ConversationLabel[]
+  workflows          Workflow[]
+  executions         WorkflowExecution[]
+  aiAgents           AiAgent[]
+  knowledgeSources   KnowledgeSource[]
+  aiRuns             AiRun[]
+  integrations       Integration[]
+  webhookSubs        WebhookSubscription[]
+  subscription       Subscription?
+  usageLedger        UsageLedgerEntry[]
+  invoices           Invoice[]
+  notifications      Notification[]
+  idempotencyKeys    IdempotencyKey[]
+  outboxEvents       OutboxEvent[]
+  dataRequests       DataRequest[]
+  productCatalogs    ProductCatalog[]
+  whatsAppFlows      WhatsAppFlow[]
+  trackedLinks       TrackedLink[]
+  whatsAppEntryLinks WhatsAppEntryLink[]
+  chatWidgets        ChatWidget[]
+  autoReplyRules     AutoReplyRule[]
+  csatResponses      CsatResponse[]
+  ssoConnections     SsoConnection[]
 
+  @@index([parentOrganizationId])
   @@map("organizations")
 }
 
@@ -135,6 +149,11 @@ model OrganizationMember {
   @@unique([organizationId, userId])
   @@index([userId])
   @@map("organization_members")
+}
+
+enum OrganizationKind {
+  STANDARD
+  AGENCY
 }
 
 enum MemberStatus {

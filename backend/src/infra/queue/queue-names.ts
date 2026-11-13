@@ -13,6 +13,10 @@ export const QUEUES = {
   MAINTENANCE: 'maintenance',
   PRIVACY: 'privacy',
   MEDIA_DOWNLOAD: 'media-download',
+  LINK_CLICK: 'link-click',
+  CATALOG_SYNC: 'catalog-sync',
+  INBOX_AUTOMATION: 'inbox-automation',
+  CAMPAIGN_AB: 'campaign-ab',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

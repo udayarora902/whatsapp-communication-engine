@@ -6,6 +6,13 @@ import { MaintenanceModule } from './maintenance/maintenance.module';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module';
 import { PrivacyWorkerModule } from './privacy/privacy-worker.module';
 import { PrivacyModule } from './privacy/privacy.module';
+import { CatalogWorkerModule } from './catalog/catalog-worker.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { GrowthModule } from './growth/growth.module';
+import { LinksWorkerModule } from './links/links-worker.module';
+import { LinksModule } from './links/links.module';
+import { SsoModule } from './sso/sso.module';
+import { WhatsAppFlowsModule } from './whatsapp-flows/whatsapp-flows.module';
 import { AnalyticsWorkerModule } from './analytics/analytics-worker.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AutomationWorkerModule } from './automation/automation-worker.module';
@@ -53,6 +60,11 @@ export const DOMAIN_MODULES: Type[] = [
   PrivacyModule,
   MaintenanceModule,
   PlatformAdminModule,
+  LinksModule,
+  GrowthModule,
+  CatalogModule,
+  WhatsAppFlowsModule,
+  SsoModule,
 ];
 
 // Worker process modules. Each imports its domain module and adds BullMQ processors and cron jobs.
@@ -72,4 +84,6 @@ export const WORKER_MODULES: Type[] = [
   AnalyticsWorkerModule,
   PrivacyWorkerModule,
   MaintenanceWorkerModule,
+  LinksWorkerModule,
+  CatalogWorkerModule,
 ];
