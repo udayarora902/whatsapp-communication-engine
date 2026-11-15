@@ -1,3 +1,4 @@
+import { extractInboundReply } from './inbound-reply';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import {
@@ -110,6 +111,16 @@ export class InboundMessageHandler {
       createdAt: message.createdAt,
       senderType: ActorType.USER,
     });
+    const repliedTo = inbound.contextProviderMessageId
+      ? await this.prisma.message.findFirst({
+          where: {
+            organizationId,
+            channelId: channel.id,
+            providerMessageId: inbound.contextProviderMessageId,
+          },
+          select: { id: true, campaignId: true },
+        })
+      : null;
     this.events.publish(EVENTS.MESSAGE_RECEIVED, organizationId, {
       messageId: message.id,
       conversationId: conversation.id,
@@ -117,6 +128,9 @@ export class InboundMessageHandler {
       channelId: channel.id,
       type: message.type,
       text: message.body,
+      reply: extractInboundReply(inbound.interactive),
+      contextMessageId: repliedTo?.id ?? null,
+      contextCampaignId: repliedTo?.campaignId ?? null,
     });
     await this.usage.record({
       organizationId,
