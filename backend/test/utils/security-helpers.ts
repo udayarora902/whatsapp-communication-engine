@@ -65,3 +65,56 @@ export async function inviteAndAccept(
     .send({ token: invite.body.token })
     .expect(200);
 }
+
+// Turns an existing user into a platform administrator with MFA and a fresh step-up on the given
+// session, which operator endpoints require. Returns the TOTP secret.
+export async function makeSteppedUpAdmin(
+  t: TestApp,
+  userId: string,
+  accessToken: string,
+): Promise<string> {
+  await t.prisma.user.update({ where: { id: userId }, data: { isPlatformAdmin: true } });
+  await t.redis.deleteByPattern(`${t.redis.keyPrefix}:cache:user-security:${userId}`);
+  const { secret } = await enableMfa(t, accessToken);
+  await t
+    .http()
+    .post('/api/v1/auth/mfa/step-up')
+    .set(bearer(accessToken))
+    .send({ code: totp(secret, 1) })
+    .expect(200);
+  return secret;
+}
+
+export interface SsoAttempt {
+  location: string;
+  code?: string;
+  error?: string;
+  state: string;
+}
+
+// Starts SSO for an email and returns the browser state plus the IdP redirect URL.
+export async function startSso(
+  t: TestApp,
+  email: string,
+): Promise<{ redirectUrl: string; state: string }> {
+  const res = await t.http().get('/api/v1/auth/sso/start').query({ email }).expect(200);
+  return res.body as { redirectUrl: string; state: string };
+}
+
+// Reads the one time code or the error code from the frontend redirect of an SSO callback.
+export function readSsoRedirect(location: string, state: string): SsoAttempt {
+  const url = new URL(location);
+  return {
+    location,
+    state,
+    code: url.searchParams.get('code') ?? undefined,
+    error: url.searchParams.get('error') ?? undefined,
+  };
+}
+
+export function exchangeSso(t: TestApp, attempt: SsoAttempt) {
+  return t
+    .http()
+    .post('/api/v1/auth/sso/exchange')
+    .send({ code: attempt.code, state: attempt.state });
+}

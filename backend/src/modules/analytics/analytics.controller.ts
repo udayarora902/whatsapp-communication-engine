@@ -5,11 +5,13 @@ import { CurrentOrganizationId } from '../../common/decorators/current-principal
 import { AllowApiKey, RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { PERMISSIONS } from '../rbac/permissions.catalog';
 import { AnalyticsExportService } from './analytics-export.service';
+import { AnalyticsFunnelService } from './analytics-funnel.service';
 import { parseRange } from './analytics-range';
 import { AnalyticsService } from './analytics.service';
 import {
   AnalyticsRangeQueryDto,
   ExportQueryDto,
+  FunnelQueryDto,
   ScheduledReportsDto,
   TimeseriesQueryDto,
 } from './dto/analytics.dto';
@@ -22,6 +24,7 @@ export class AnalyticsController {
   constructor(
     private readonly analytics: AnalyticsService,
     private readonly exporter: AnalyticsExportService,
+    private readonly funnels: AnalyticsFunnelService,
   ) {}
 
   @Get('overview')
@@ -40,6 +43,12 @@ export class AnalyticsController {
     @Query() query: AnalyticsRangeQueryDto,
   ) {
     return this.analytics.campaigns(organizationId, parseRange(query));
+  }
+
+  @Get('funnel')
+  @ApiOperation({ summary: 'Sent, delivered, read, clicked and converted counts with rates' })
+  funnel(@CurrentOrganizationId() organizationId: string, @Query() query: FunnelQueryDto) {
+    return this.funnels.funnel(organizationId, parseRange(query), query.campaignId);
   }
 
   @Get('agents')

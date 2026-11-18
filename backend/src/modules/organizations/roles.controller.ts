@@ -6,6 +6,7 @@ import {
 } from '../../common/decorators/current-principal.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { AuthPrincipal } from '../../common/types/auth-principal';
+import { assertAgencyCanGrant } from './agency/agency-grants';
 import { AuditService } from '../audit/audit.service';
 import { ALL_PERMISSIONS, PERMISSION_GROUPS, PERMISSIONS } from '../rbac/permissions.catalog';
 import { CreateRoleDto, UpdateRoleDto } from './dto/organizations.dto';
@@ -39,6 +40,7 @@ export class RolesController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Body() dto: CreateRoleDto,
   ) {
+    assertAgencyCanGrant(principal, dto.permissions);
     const role = await this.roles.create(organizationId, dto);
     await this.audit.recordFor(principal, {
       action: 'role.created',
@@ -57,6 +59,7 @@ export class RolesController {
     @Param('id') id: string,
     @Body() dto: UpdateRoleDto,
   ) {
+    assertAgencyCanGrant(principal, dto.permissions ?? []);
     const role = await this.roles.update(organizationId, id, dto);
     await this.audit.recordFor(principal, {
       action: 'role.updated',

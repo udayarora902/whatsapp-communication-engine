@@ -111,6 +111,19 @@ export class PrivacyErasureService {
       where: { organizationId, contactId },
       data: { context: {}, triggerEvent: { erased: true } },
     });
+    // AI tool calls and flow answers can quote what the customer said; survey comments are free text.
+    await tx.aiRun.updateMany({
+      where: { organizationId, conversation: { contactId } },
+      data: { toolCalls: [], retrievedChunkIds: [] },
+    });
+    await tx.flowResponse.updateMany({
+      where: { organizationId, contactId },
+      data: { response: { erased: true } },
+    });
+    await tx.csatResponse.updateMany({
+      where: { organizationId, contactId },
+      data: { comment: null },
+    });
     // Legal basis: the original E.164 number stays on the suppression list so the business never
     // contacts this person again. Honoring an objection or erasure request requires remembering
     // who objected (GDPR Art. 17(3)(b) and 21, DPDP Act 2023 s.12 read with s.8(7)); the entry

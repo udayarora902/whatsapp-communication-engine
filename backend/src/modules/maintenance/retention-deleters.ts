@@ -4,6 +4,8 @@ import {
   BatchDeleteOptions,
   cutoff,
   deleteInBatches,
+  EXPIRED_TRACKED_LINK_GRACE_DAYS,
+  LINK_CLICKS_DAYS,
   PROCESSED_WEBHOOK_EVENTS_DAYS,
   REFRESH_SESSION_GRACE_DAYS,
 } from './retention-policy';
@@ -66,6 +68,22 @@ export class RetentionDeleters {
     return this.run(
       (take) => this.prisma.integrationEvent.findMany({ where, select: { id: true }, take }),
       (ids) => this.prisma.integrationEvent.deleteMany({ where: { id: { in: ids } } }),
+    );
+  }
+
+  linkClicks(now: Date): Promise<number> {
+    const where = { clickedAt: { lt: cutoff(now, LINK_CLICKS_DAYS) } };
+    return this.run(
+      (take) => this.prisma.linkClick.findMany({ where, select: { id: true }, take }),
+      (ids) => this.prisma.linkClick.deleteMany({ where: { id: { in: ids } } }),
+    );
+  }
+
+  expiredTrackedLinks(now: Date): Promise<number> {
+    const where = { expiresAt: { lt: cutoff(now, EXPIRED_TRACKED_LINK_GRACE_DAYS) } };
+    return this.run(
+      (take) => this.prisma.trackedLink.findMany({ where, select: { id: true }, take }),
+      (ids) => this.prisma.trackedLink.deleteMany({ where: { id: { in: ids } } }),
     );
   }
 

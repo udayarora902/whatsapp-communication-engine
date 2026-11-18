@@ -2,7 +2,11 @@ import { Module } from '@nestjs/common';
 import { ContactsModule } from '../contacts/contacts.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AbandonedCartTracker } from './abandoned-cart.tracker';
+import { CommerceActionsService } from './commerce-actions.service';
+import { CommerceEventPublisher } from './commerce-event-publisher.service';
 import { CONNECTOR_PROVIDERS } from './connectors/connector.registry';
+import { RazorpayPaymentLinksApi } from './connectors/razorpay/razorpay-payment-links.api';
+import { ShopifyAdminApi } from './connectors/shopify/shopify-admin.api';
 import { IntegrationCommerceService } from './integration-commerce.service';
 import { IntegrationCredentialsService } from './integration-credentials.service';
 import { IntegrationEventProcessingService } from './integration-event-processing.service';
@@ -25,8 +29,13 @@ import { IntegrationsService } from './integrations.service';
     IntegrationEventProcessingService,
     IntegrationCommerceService,
     AbandonedCartTracker,
+    ShopifyAdminApi,
+    RazorpayPaymentLinksApi,
+    CommerceActionsService,
+    CommerceEventPublisher,
   ],
   exports: [
+    CommerceActionsService,
     IntegrationsService,
     IntegrationCredentialsService,
     IntegrationEventsService,

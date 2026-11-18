@@ -5,12 +5,16 @@ import { ContactsService } from '../contacts/contacts.service';
 import { SegmentsService } from '../segments/segments.service';
 import { AUDIENCE_ESTIMATE_CAP, CampaignAudience } from './campaigns.contracts';
 import { classifyRecipients } from './campaign-exclusions';
+import { AssignmentPlan } from './ab/campaign-ab-config.service';
+import { assignVariant } from './ab/campaign-ab-assignment';
 import { RenderedVariables, VariableMapping, renderVariables } from './campaign-rendering';
 
 export interface MaterializedBatch {
   eligible: number;
   skipped: number;
   created: number;
+  // Eligible recipients the batch job sends now. Smaller than eligible when A/B holdout rows wait.
+  sendable: number;
 }
 
 @Injectable()
@@ -90,10 +94,13 @@ export class CampaignAudienceService {
 
   // Turns one batch of contact ids into campaign_recipients rows. Re-running for the same batch
   // is safe because of the unique (campaignId, contactId) constraint and skipDuplicates.
+  // With an A/B plan every eligible contact is assigned deterministically: a variant (rendered with
+  // that variant's mapping) or the holdout, which keeps PENDING with no variant and no variables.
   async materializeBatch(
     campaign: Campaign,
     contactIds: string[],
     batchNumber: number,
+    abPlan: AssignmentPlan | null = null,
   ): Promise<MaterializedBatch> {
     const contacts = await this.loadContacts(campaign.organizationId, contactIds);
     const suppressed = await this.suppressedPhones(
@@ -103,9 +110,26 @@ export class CampaignAudienceService {
     const decisions = classifyRecipients(contacts, suppressed);
     const byId = new Map(contacts.map((c) => [c.id, c]));
     const mapping = (campaign.variableMapping ?? {}) as VariableMapping;
+    const variantMappings = new Map(
+      (abPlan?.variants ?? []).map((v) => [v.key, v.variableMapping ?? mapping]),
+    );
+    let sendable = 0;
     const rows: Prisma.CampaignRecipientCreateManyInput[] = decisions.map((decision) => {
       const contact = byId.get(decision.contactId) as Contact;
-      const variables = decision.skippedReason ? {} : this.renderForContact(mapping, contact);
+      const variantKey =
+        abPlan && !decision.skippedReason
+          ? assignVariant(
+              campaign.id,
+              decision.contactId,
+              abPlan.testAudiencePercent,
+              abPlan.variants,
+            )
+          : null;
+      const held = !!abPlan && !decision.skippedReason && variantKey === null;
+      const rowMapping = variantKey ? (variantMappings.get(variantKey) ?? mapping) : mapping;
+      const variables =
+        decision.skippedReason || held ? {} : this.renderForContact(rowMapping, contact);
+      sendable += decision.skippedReason || held ? 0 : 1;
       return {
         campaignId: campaign.id,
         contactId: decision.contactId,
@@ -113,6 +137,7 @@ export class CampaignAudienceService {
         batchNumber,
         status: decision.skippedReason ? 'SKIPPED' : 'PENDING',
         skippedReason: decision.skippedReason,
+        variantKey,
         variables: variables as Prisma.InputJsonObject,
       };
     });
@@ -121,6 +146,6 @@ export class CampaignAudienceService {
         ? await this.prisma.campaignRecipient.createMany({ data: rows, skipDuplicates: true })
         : { count: 0 };
     const skipped = decisions.filter((d) => d.skippedReason).length;
-    return { eligible: decisions.length - skipped, skipped, created: result.count };
+    return { eligible: decisions.length - skipped, skipped, created: result.count, sendable };
   }
 }

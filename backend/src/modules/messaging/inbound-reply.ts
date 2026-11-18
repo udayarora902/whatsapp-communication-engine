@@ -1,3 +1,5 @@
+import { CSAT_REPLY_PREFIX } from './messaging.contracts';
+
 // Normalizes the three ways a customer can tap a choice on WhatsApp into one shape that
 // automation, CSAT surveys and commerce flows can match on without knowing provider payloads.
 export interface InboundReply {
@@ -14,6 +16,13 @@ function obj(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+// Survey answers from the inbox CSAT feature use reply ids prefixed with csat: and must not
+// reopen the conversation they rate. Template quick replies are included because surveys sent
+// outside the service window use a template with quick reply payloads.
+export function isCsatReply(reply: InboundReply | null): boolean {
+  return reply?.id?.startsWith(CSAT_REPLY_PREFIX) === true;
 }
 
 export function extractInboundReply(

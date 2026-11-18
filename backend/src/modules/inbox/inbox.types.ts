@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { AssignmentStrategy, Prisma } from '@prisma/client';
 import { DomainError } from '../../common/errors/domain.errors';
+import { InboxAutomationSettings } from './inbox-automation-settings';
 
 export interface InboxAssignmentRule {
   channelId?: string;
@@ -9,7 +10,7 @@ export interface InboxAssignmentRule {
   strategy?: AssignmentStrategy;
 }
 
-export interface InboxSettings {
+export interface InboxSettings extends InboxAutomationSettings {
   defaultTeamId: string | null;
   assignmentRules: InboxAssignmentRule[];
   firstResponseSlaMinutes: number | null;

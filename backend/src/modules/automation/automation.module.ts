@@ -4,6 +4,7 @@ import { BillingModule } from '../billing/billing.module';
 import { ContactsModule } from '../contacts/contacts.module';
 import { InboxModule } from '../inbox/inbox.module';
 import { IntegrationsModule } from '../integrations/integrations.module';
+import { LinksModule } from '../links/links.module';
 import { MessagingModule } from '../messaging/messaging.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { SegmentsModule } from '../segments/segments.module';
@@ -17,9 +18,12 @@ import { StepQueueService } from './engine/step-queue.service';
 import { ExecutionsController } from './executions.controller';
 import { ExecutionsService } from './executions.service';
 import { ExecutionStarterService } from './triggers/execution-starter.service';
+import { OrderCancellationService } from './triggers/order-cancellation.service';
 import { TriggerDispatchListener } from './triggers/trigger-dispatch.listener';
 import { TriggerDispatchService } from './triggers/trigger-dispatch.service';
 import { WebhookTriggerController } from './triggers/webhook-trigger.controller';
+import { WorkflowTemplatesController } from './templates/workflow-templates.controller';
+import { WorkflowTemplatesService } from './templates/workflow-templates.service';
 import { WorkflowCacheService } from './workflow-cache.service';
 import { WorkflowVersionsService } from './workflow-versions.service';
 import { WorkflowsController } from './workflows.controller';
@@ -37,16 +41,24 @@ import { WorkflowsService } from './workflows.service';
     NotificationsModule,
     BillingModule,
     IntegrationsModule,
+    LinksModule,
   ],
-  controllers: [WorkflowsController, ExecutionsController, WebhookTriggerController],
+  controllers: [
+    WorkflowTemplatesController,
+    WorkflowsController,
+    ExecutionsController,
+    WebhookTriggerController,
+  ],
   providers: [
     WorkflowsService,
+    WorkflowTemplatesService,
     WorkflowVersionsService,
     ExecutionsService,
     WorkflowCacheService,
     ExecutionStarterService,
     TriggerDispatchService,
     TriggerDispatchListener,
+    OrderCancellationService,
     StepQueueService,
     ExecutionRepository,
     ContextBuilder,

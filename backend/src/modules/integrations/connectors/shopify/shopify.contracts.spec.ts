@@ -73,7 +73,7 @@ describe('Shopify connector contracts', () => {
     );
     expect(requestJson).toHaveBeenCalledTimes(SHOPIFY_WEBHOOK_TOPICS.length);
     expect(requestJson).toHaveBeenCalledWith(
-      'https://acme.myshopify.com/admin/api/2024-10/webhooks.json',
+      'https://acme.myshopify.com/admin/api/2025-01/webhooks.json',
       {
         method: 'POST',
         headers: { 'X-Shopify-Access-Token': 'shpat_1' },

@@ -1,7 +1,8 @@
 import { ValidationDomainError } from '../../common/errors/domain.errors';
-import { OutboundMessageType, SendMessageInput } from './messaging.contracts';
+import { OutboundMessageType, SendMessageInput, StoredOutboundType } from './messaging.contracts';
+import { isRichType, RICH_TYPES, richContentFromInput } from './rich-content';
 
-export const CAPABILITY_FOR_TYPE: Record<OutboundMessageType, string> = {
+export const CAPABILITY_FOR_TYPE: Record<StoredOutboundType, string> = {
   TEXT: 'text',
   TEMPLATE: 'template',
   IMAGE: 'media',
@@ -13,17 +14,25 @@ export const CAPABILITY_FOR_TYPE: Record<OutboundMessageType, string> = {
   LOCATION: 'location',
 };
 
+export function capabilityFor(type: OutboundMessageType): string {
+  return isRichType(type) ? RICH_TYPES[type].capability : CAPABILITY_FOR_TYPE[type];
+}
+
 export function assertContentForType(input: SendMessageInput): void {
+  const media = !isRichType(input.type) && CAPABILITY_FOR_TYPE[input.type] === 'media';
   const missing =
     (input.type === 'TEXT' && !input.text?.trim()) ||
     (input.type === 'TEMPLATE' && !input.template) ||
-    (CAPABILITY_FOR_TYPE[input.type] === 'media' &&
-      !input.media?.storageKey &&
-      !input.media?.url) ||
+    (media && !input.media?.storageKey && !input.media?.url) ||
     (input.type === 'INTERACTIVE' && !input.interactive) ||
-    (input.type === 'LOCATION' && !input.location);
+    (input.type === 'LOCATION' && !input.location) ||
+    (isRichType(input.type) && !richContentFromInput(input));
   if (missing) {
     throw new ValidationDomainError(`Message of type ${input.type} is missing its content`);
+  }
+  // WhatsApp renders stickers without captions and rejects captioned sticker requests.
+  if (input.type === 'STICKER' && input.media?.caption) {
+    throw new ValidationDomainError('Sticker messages cannot carry a caption');
   }
 }
 
@@ -31,7 +40,7 @@ export function bodyFor(input: SendMessageInput): string | null {
   if (input.type === 'TEXT') {
     return input.text ?? null;
   }
-  if (CAPABILITY_FOR_TYPE[input.type] === 'media') {
+  if (!isRichType(input.type) && CAPABILITY_FOR_TYPE[input.type] === 'media') {
     return input.media?.caption ?? null;
   }
   if (input.type === 'LOCATION') {

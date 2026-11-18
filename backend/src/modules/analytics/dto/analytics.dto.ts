@@ -33,6 +33,13 @@ export class TimeseriesQueryDto extends AnalyticsRangeQueryDto {
   interval: 'day' | 'hour' = 'day';
 }
 
+export class FunnelQueryDto extends AnalyticsRangeQueryDto {
+  @ApiPropertyOptional({ description: 'Funnel for one campaign over its lifetime' })
+  @IsOptional()
+  @IsUUID()
+  campaignId?: string;
+}
+
 export class ExportQueryDto extends AnalyticsRangeQueryDto {
   @ApiProperty({ enum: ['overview', 'campaigns', 'agents'] })
   @IsIn(['overview', 'campaigns', 'agents'])

@@ -26,12 +26,52 @@ function minorToMajor(amount: unknown): number {
   return Math.round(asNumber(amount)) / 100;
 }
 
+// payment_link.paid confirms a COD to prepaid conversion. The order id travels in the link notes
+// (written when the flow created the link) with reference_id as the fallback.
+function parsePaymentLinkPaid(
+  body: Record<string, unknown>,
+  headers: WebhookHeaders,
+): NormalizedIntegrationEvent[] {
+  const outer = asRecord(body.payload);
+  const link = asRecord(asRecord(outer.payment_link).entity);
+  const payment = asRecord(asRecord(outer.payment).entity);
+  const notes = asRecord(link.notes);
+  const customer = asRecord(link.customer);
+  const linkId = asString(link.id) ?? '';
+  const orderId = asString(notes.orderId) ?? asString(link.reference_id) ?? linkId;
+  const amount = minorToMajor(link.amount_paid ?? link.amount);
+  const currency = asString(link.currency) ?? 'INR';
+  return [
+    {
+      externalEventId: headerValue(headers, EVENT_ID_HEADER) ?? `payment_link.paid:${linkId}`,
+      eventType: 'payment_link.paid',
+      occurredAt: asDate(payment.created_at ?? body.created_at),
+      contact: {
+        phone: asString(customer.contact) ?? asString(payment.contact),
+        email: asString(customer.email) ?? asString(payment.email),
+        firstName: asString(customer.name),
+      },
+      payment: { id: asString(payment.id) ?? linkId, amount, currency },
+      order: { id: orderId, amount, currency },
+      raw: {
+        event: 'payment_link.paid',
+        paymentLinkId: linkId,
+        referenceId: asString(link.reference_id),
+        shopifyIntegrationId: asString(notes.shopifyIntegrationId),
+      },
+    },
+  ];
+}
+
 export function parseRazorpayWebhook(
   payload: unknown,
   headers: WebhookHeaders,
 ): NormalizedIntegrationEvent[] {
   const body = asRecord(payload);
   const event = asString(body.event) ?? '';
+  if (event === 'payment_link.paid') {
+    return parsePaymentLinkPaid(body, headers);
+  }
   const payment = asRecord(asRecord(asRecord(body.payload).payment).entity);
   const externalEventId =
     headerValue(headers, EVENT_ID_HEADER) ??

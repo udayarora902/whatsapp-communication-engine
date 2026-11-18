@@ -17,11 +17,14 @@ import {
 } from '../../common/decorators/current-principal.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { ForbiddenDomainError } from '../../common/errors/domain.errors';
 import { AuthPrincipal } from '../../common/types/auth-principal';
 import { AuditService } from '../audit/audit.service';
 import { PERMISSIONS } from '../rbac/permissions.catalog';
 import { InviteMemberDto, UpdateMemberDto } from './dto/organizations.dto';
+import { assertAgencyCanGrant } from './agency/agency-grants';
 import { MembersService } from './members.service';
+import { RolesService } from './roles.service';
 
 @ApiTags('members')
 @ApiBearerAuth()
@@ -29,6 +32,7 @@ import { MembersService } from './members.service';
 export class MembersController {
   constructor(
     private readonly members: MembersService,
+    private readonly roles: RolesService,
     private readonly audit: AuditService,
   ) {}
 
@@ -45,6 +49,7 @@ export class MembersController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Body() dto: InviteMemberDto,
   ) {
+    await this.assertGrantable(organizationId, principal, dto.role);
     const result = await this.members.invite(organizationId, principal.userId as string, dto);
     await this.audit.recordFor(principal, {
       action: 'member.invited',
@@ -79,6 +84,7 @@ export class MembersController {
     @Param('memberId', ParseUUIDPipe) memberId: string,
     @Body() dto: UpdateMemberDto,
   ) {
+    await this.assertGrantable(organizationId, principal, dto.role);
     const updated = await this.members.update(
       organizationId,
       memberId,
@@ -101,6 +107,10 @@ export class MembersController {
     @CurrentPrincipal() principal: AuthPrincipal,
     @Body() dto: UpdateMemberDto,
   ) {
+    // Agency and platform administrator principals have no membership row to update.
+    if (!principal.memberId) {
+      throw new ForbiddenDomainError('Only members of this organization have an availability');
+    }
     return this.members.update(
       organizationId,
       principal.memberId as string,
@@ -123,5 +133,16 @@ export class MembersController {
       resourceType: 'member',
       resourceId: memberId,
     });
+  }
+
+  private async assertGrantable(
+    organizationId: string,
+    principal: AuthPrincipal,
+    roleRef: string | undefined,
+  ): Promise<void> {
+    if (roleRef) {
+      const role = await this.roles.resolve(organizationId, roleRef);
+      assertAgencyCanGrant(principal, role.permissions);
+    }
   }
 }

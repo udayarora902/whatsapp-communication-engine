@@ -14,6 +14,14 @@ import { RemoveTagHandler } from './remove-tag.handler';
 import { SendMessageHandler } from './send-message.handler';
 import { TriggerHandler } from './trigger.handler';
 import { UpdateContactHandler } from './update-contact.handler';
+import { RazorpayPaymentLinkHandler } from './razorpay-payment-link.handler';
+import { ShopifyCreateDiscountHandler } from './shopify-discount.handler';
+import {
+  ShopifyAddNoteHandler,
+  ShopifyCancelOrderHandler,
+  ShopifyTagOrderHandler,
+} from './shopify-order.handlers';
+import { WaitForReplyHandler } from './wait-for-reply.handler';
 import { WaitHandler } from './wait.handler';
 
 export const NODE_HANDLERS = [
@@ -30,6 +38,12 @@ export const NODE_HANDLERS = [
   InvokeAiAgentHandler,
   NotifyHandler,
   GoogleSheetsAppendHandler,
+  WaitForReplyHandler,
+  ShopifyTagOrderHandler,
+  ShopifyCancelOrderHandler,
+  ShopifyAddNoteHandler,
+  ShopifyCreateDiscountHandler,
+  RazorpayPaymentLinkHandler,
   EndHandler,
 ];
 
@@ -52,6 +66,12 @@ export class HandlerRegistry {
     notify: NotifyHandler,
     end: EndHandler,
     googleSheets: GoogleSheetsAppendHandler,
+    waitForReply: WaitForReplyHandler,
+    shopifyTag: ShopifyTagOrderHandler,
+    shopifyCancel: ShopifyCancelOrderHandler,
+    shopifyNote: ShopifyAddNoteHandler,
+    shopifyDiscount: ShopifyCreateDiscountHandler,
+    paymentLink: RazorpayPaymentLinkHandler,
   ) {
     for (const handler of [
       trigger,
@@ -68,6 +88,12 @@ export class HandlerRegistry {
       notify,
       end,
       googleSheets,
+      waitForReply,
+      shopifyTag,
+      shopifyCancel,
+      shopifyNote,
+      shopifyDiscount,
+      paymentLink,
     ]) {
       this.register(handler);
     }

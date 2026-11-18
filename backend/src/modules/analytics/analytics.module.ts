@@ -3,6 +3,7 @@ import { AnalyticsAgentsService } from './analytics-agents.service';
 import { AnalyticsCampaignsService } from './analytics-campaigns.service';
 import { AnalyticsController } from './analytics.controller';
 import { AnalyticsExportService } from './analytics-export.service';
+import { AnalyticsFunnelService } from './analytics-funnel.service';
 import { AnalyticsOverviewService } from './analytics-overview.service';
 import { AnalyticsService } from './analytics.service';
 
@@ -14,6 +15,7 @@ import { AnalyticsService } from './analytics.service';
     AnalyticsCampaignsService,
     AnalyticsAgentsService,
     AnalyticsExportService,
+    AnalyticsFunnelService,
   ],
   exports: [AnalyticsService],
 })

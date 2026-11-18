@@ -16,6 +16,8 @@ export const RULE_FIELDS = [
   'lifetimeValue',
   'tag',
   'attribute',
+  'campaign_engagement',
+  'lastClickedAt',
 ] as const;
 export type RuleField = (typeof RULE_FIELDS)[number];
 
@@ -37,10 +39,43 @@ export const RULE_OPERATORS = [
   'not_has_tag',
   'within_days',
   'older_than_days',
+  'sent',
+  'delivered',
+  'read',
+  'not_read',
+  'clicked',
+  'not_clicked',
+  'replied',
+  'not_replied',
+  'converted',
+  'not_converted',
 ] as const;
 export type RuleOperator = (typeof RULE_OPERATORS)[number];
 
-export type RuleValue = string | number | boolean | null | Array<string | number>;
+// Engagement operators used by campaign_engagement conditions and by campaign retargeting.
+export const ENGAGEMENT_OPERATORS = [
+  'sent',
+  'delivered',
+  'read',
+  'not_read',
+  'clicked',
+  'not_clicked',
+  'replied',
+  'not_replied',
+  'converted',
+  'not_converted',
+] as const satisfies readonly RuleOperator[];
+export type EngagementOperator = (typeof ENGAGEMENT_OPERATORS)[number];
+
+// Value of a campaign_engagement condition. Either one campaign, a list of campaigns, or a time
+// window over every campaign; campaignIds and withinDays may be combined.
+export interface EngagementValue {
+  campaignId?: string;
+  campaignIds?: string[];
+  withinDays?: number;
+}
+
+export type RuleValue = string | number | boolean | null | Array<string | number> | EngagementValue;
 
 export interface RuleCondition {
   field: RuleField;
@@ -60,7 +95,8 @@ export type SegmentRules = RuleGroup;
 export const MAX_RULE_DEPTH = 3;
 export const MAX_RULE_CONDITIONS = 50;
 
-export type FieldKind = 'string' | 'enum' | 'date' | 'number' | 'tag' | 'attribute';
+export type FieldKind =
+  'string' | 'enum' | 'date' | 'number' | 'tag' | 'attribute' | 'engagement' | 'click';
 
 export const FIELD_KINDS: Record<RuleField, FieldKind> = {
   fullName: 'string',
@@ -77,6 +113,8 @@ export const FIELD_KINDS: Record<RuleField, FieldKind> = {
   lifetimeValue: 'number',
   tag: 'tag',
   attribute: 'attribute',
+  campaign_engagement: 'engagement',
+  lastClickedAt: 'click',
 };
 
 export const OPERATORS_BY_KIND: Record<FieldKind, readonly RuleOperator[]> = {
@@ -110,6 +148,8 @@ export const OPERATORS_BY_KIND: Record<FieldKind, readonly RuleOperator[]> = {
     'is_set',
     'is_not_set',
   ],
+  engagement: ENGAGEMENT_OPERATORS,
+  click: ['within_days', 'older_than_days', 'is_set', 'is_not_set'],
 };
 
 export const OPT_IN_STATUSES = ['UNKNOWN', 'OPTED_IN', 'OPTED_OUT'] as const;

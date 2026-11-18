@@ -23,6 +23,9 @@ export interface PendingWait {
   nodeId: string;
   sequence: number;
   timeoutAt: string;
+  replyIds?: string[];
+  contextMessageId?: string | null;
+  timeoutNodeId?: string;
 }
 
 const ACTIVE_STATUSES: ExecutionStatus[] = [ExecutionStatus.RUNNING, ExecutionStatus.WAITING];
@@ -57,6 +60,7 @@ export class ExecutionEngineService {
       return 'skipped';
     }
     const context = { ...(execution.context as Record<string, unknown>) };
+    let nodeId = payload.nodeId;
     if (kind !== STEP_JOB_NAME) {
       const waiting = context.waitingFor as PendingWait | undefined;
       if (!waiting || waiting.sequence !== payload.sequence) {
@@ -64,14 +68,14 @@ export class ExecutionEngineService {
       }
       delete context.waitingFor;
       context.wait = { timedOut: true, event: null };
+      // wait_for_reply routes a timeout through its own edge rather than the reply edge.
+      nodeId = waiting.timeoutNodeId ?? payload.nodeId;
     }
     const definition = execution.version.definition as unknown as WorkflowDefinition;
-    const node = definition.nodes.find((candidate) => candidate.id === payload.nodeId);
+    const node = definition.nodes.find((candidate) => candidate.id === nodeId);
     if (!node) {
-      await this.repo.failOutright(execution, `NODE_NOT_FOUND: ${payload.nodeId}`);
-      throw new UnrecoverableError(
-        `Node ${payload.nodeId} not found in version ${execution.versionId}`,
-      );
+      await this.repo.failOutright(execution, `NODE_NOT_FOUND: ${nodeId}`);
+      throw new UnrecoverableError(`Node ${nodeId} not found in version ${execution.versionId}`);
     }
     const settings = (execution.workflow.settings ?? {}) as WorkflowSettings;
     const maxSteps = settings.maxSteps ?? DEFAULT_MAX_STEPS;
@@ -123,6 +127,10 @@ export class ExecutionEngineService {
     }
     delete context.waitingFor;
     context.wait = { timedOut: false, event: eventPayload };
+    // Replies are exposed at context.reply so branch nodes can switch on context.reply.id.
+    if (eventPayload.reply && typeof eventPayload.reply === 'object') {
+      context.reply = eventPayload.reply;
+    }
     await this.repo.advance(execution.id, {
       stepCount: execution.stepCount,
       currentNodeId: waiting.nodeId,
@@ -211,11 +219,17 @@ export class ExecutionEngineService {
       return 'waiting';
     }
     if (result.wait?.kind === 'event') {
+      const { replyIds, contextMessageId, timeoutEdge } = result.wait;
       const pending: PendingWait = {
         event: result.wait.untilEvent,
         nodeId: nextNodeId,
         sequence: sequence + 1,
         timeoutAt: result.wait.timeoutAt.toISOString(),
+        ...(replyIds ? { replyIds } : {}),
+        ...(contextMessageId ? { contextMessageId } : {}),
+        ...(timeoutEdge
+          ? { timeoutNodeId: resolveNextNodeId(frame.definition, node.id, timeoutEdge) }
+          : {}),
       };
       await this.repo.advance(execution.id, {
         stepCount: sequence,

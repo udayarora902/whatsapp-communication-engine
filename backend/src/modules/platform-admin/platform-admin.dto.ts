@@ -1,5 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { OrganizationKind } from '@prisma/client';
+import { IsBoolean, IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 
 export class AdminOrganizationsQueryDto extends PaginationQueryDto {
@@ -24,4 +25,16 @@ export class AdminReasonDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+}
+
+export class AdminOrganizationKindDto extends AdminReasonDto {
+  @ApiProperty({ enum: OrganizationKind })
+  @IsEnum(OrganizationKind)
+  kind!: OrganizationKind;
+}
+
+export class AdminEvolutionDto extends AdminReasonDto {
+  @ApiProperty({ description: 'Allow the unofficial Evolution WhatsApp adapter (ADR 0004)' })
+  @IsBoolean()
+  enabled!: boolean;
 }

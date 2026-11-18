@@ -25,6 +25,12 @@ export interface TouchMessage {
   direction: MessageDirection;
   createdAt: Date;
   senderType: ActorType;
+  // Set for CSAT survey replies so a resolved conversation is not reopened by the answer.
+  preserveStatus?: boolean;
+}
+
+export interface InboundResolveOptions {
+  preserveStatus?: boolean;
 }
 
 // Owns conversation correlation and the counters every message flow updates. The inbox domain owns
@@ -59,10 +65,18 @@ export class ConversationsCoreService implements ConversationCorrelationPort {
   // Inbound traffic reopens a recently resolved conversation instead of starting a new thread, so
   // agents keep context. The organization setting reopenWindowHours bounds this; by default any
   // resolved or closed conversation is reopened.
+  //
+  // Reopen exemption contract (CSAT): when the inbound message is an interactive reply (button or
+  // list) whose id starts with "csat:", the caller passes preserveStatus. The reply is attached to
+  // the latest conversation of the pair whatever its status, the status is left unchanged and the
+  // unread counter is not raised for a closed thread. Only when the pair has no conversation at all
+  // is a new one opened. The inbox CSAT feature sends its survey options with ids like
+  // "csat:{responseId}:{rating}" and reads the answer from MESSAGE_RECEIVED.reply.
   async resolveForInbound(
     organizationId: string,
     channelId: string,
     contactId: string,
+    options: InboundResolveOptions = {},
   ): Promise<Conversation> {
     const active = await this.findActive(organizationId, channelId, contactId);
     if (active) {
@@ -84,6 +98,9 @@ export class ConversationsCoreService implements ConversationCorrelationPort {
           },
           orderBy: { lastMessageAt: 'desc' },
         });
+        if (last && options.preserveStatus) {
+          return last;
+        }
         if (last && (await this.withinReopenWindow(organizationId, last))) {
           return this.reopen(last);
         }
@@ -105,17 +122,19 @@ export class ConversationsCoreService implements ConversationCorrelationPort {
     }
     const inbound = message.direction === MessageDirection.INBOUND;
     const humanOutbound = !inbound && message.senderType === ActorType.USER;
-    const shouldReopen =
-      inbound &&
-      (conversation.status === ConversationStatus.RESOLVED ||
-        conversation.status === ConversationStatus.CLOSED);
+    const closed =
+      conversation.status === ConversationStatus.RESOLVED ||
+      conversation.status === ConversationStatus.CLOSED;
+    const shouldReopen = inbound && closed && !message.preserveStatus;
     const data: Prisma.ConversationUpdateInput = {
       lastMessageAt: message.createdAt,
       version: { increment: 1 },
     };
     if (inbound) {
       data.lastInboundAt = message.createdAt;
-      data.unreadCount = { increment: 1 };
+      if (!(closed && message.preserveStatus)) {
+        data.unreadCount = { increment: 1 };
+      }
     } else {
       data.lastOutboundAt = message.createdAt;
       if (humanOutbound) {

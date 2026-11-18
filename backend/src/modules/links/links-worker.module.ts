@@ -1,5 +1,9 @@
 import { Module } from '@nestjs/common';
+import { LinksModule } from './links.module';
+import { LinkClickProcessor } from './processors/link-click.processor';
 
-// Placeholder registered by the platform owner; the owning work stream fills it in.
-@Module({})
+@Module({
+  imports: [LinksModule],
+  providers: [LinkClickProcessor],
+})
 export class LinksWorkerModule {}

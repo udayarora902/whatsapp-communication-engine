@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ValidationPipe } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { Contact, Message } from '@prisma/client';
 import { Job, Queue } from 'bullmq';
@@ -11,11 +12,15 @@ import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter
 import { PrismaService } from '../src/infra/prisma/prisma.service';
 import { QUEUES } from '../src/infra/queue/queue-names';
 import { RedisService } from '../src/infra/redis/redis.service';
+import { CampaignAbService } from '../src/modules/campaigns/ab/campaign-ab.service';
 import { CampaignsWorkerModule } from '../src/modules/campaigns/campaigns-worker.module';
 import { orchestrationJobId } from '../src/modules/campaigns/campaigns.contracts';
+import { CampaignAbProcessor } from '../src/modules/campaigns/processors/campaign-ab.processor';
 import { CampaignBatchProcessor } from '../src/modules/campaigns/processors/campaign-batch.processor';
 import { CampaignOrchestrationProcessor } from '../src/modules/campaigns/processors/campaign-orchestration.processor';
 import { ContactsService } from '../src/modules/contacts/contacts.service';
+import { TrackedLinkContext } from '../src/modules/links/links.contracts';
+import { LinksService } from '../src/modules/links/links.service';
 import { SendMessageInput } from '../src/modules/messaging/messaging.contracts';
 import { MessagingService } from '../src/modules/messaging/messaging.service';
 import { SegmentsService } from '../src/modules/segments/segments.service';
@@ -32,6 +37,26 @@ export const fakeMessaging = {
     return { id: randomUUID(), status: 'QUEUED', organizationId: input.organizationId } as Message;
   },
 };
+
+// Records every tracking request and returns predictable short links.
+export const fakeLinks = {
+  created: [] as Array<{ url: string; context: TrackedLinkContext }>,
+  rewritten: [] as Array<{ text: string; context: TrackedLinkContext }>,
+  async createTrackedLink(url: string, context: TrackedLinkContext) {
+    this.created.push({ url, context });
+    const code = `c${this.created.length}`;
+    return { id: randomUUID(), code, shortUrl: `https://qr.test/${code}` };
+  },
+  async rewriteText(text: string, context: TrackedLinkContext): Promise<string> {
+    this.rewritten.push({ text, context });
+    return text.replace(/https?:\/\/\S+/g, 'https://qr.test/t');
+  },
+};
+
+export interface HarnessOptions {
+  // Use the real SegmentsService so rule based audiences (retargeting) resolve against the database.
+  realSegments?: boolean;
+}
 
 // Yields the audience contact ids in chunks of two so a handful of contacts produces several batches.
 const fakeSegments = {
@@ -61,28 +86,36 @@ export class CampaignsHarness {
   channelId!: string;
   orchestration!: CampaignOrchestrationProcessor;
   batches!: CampaignBatchProcessor;
+  abProcessor!: CampaignAbProcessor;
+  abService!: CampaignAbService;
   batchQueue!: Queue;
   orchestrationQueue!: Queue;
+  abQueue!: Queue;
   events!: DomainEventPublisher;
   private phoneCounter = 100;
 
   resetFakes(): void {
     fakeMessaging.calls = [];
     fakeMessaging.failPhones.clear();
+    fakeLinks.created = [];
+    fakeLinks.rewritten = [];
   }
 
-  async init(): Promise<void> {
+  async init(options: HarnessOptions = {}): Promise<void> {
     const t = this.t;
-    const moduleRef = await Test.createTestingModule({
+    let builder = Test.createTestingModule({
       imports: [AppModule, CampaignsWorkerModule],
     })
       .overrideProvider(MessagingService)
       .useValue(fakeMessaging)
-      .overrideProvider(SegmentsService)
-      .useValue(fakeSegments)
       .overrideProvider(ContactsService)
       .useValue(fakeContacts)
-      .compile();
+      .overrideProvider(LinksService)
+      .useValue(fakeLinks);
+    if (!options.realSegments) {
+      builder = builder.overrideProvider(SegmentsService).useValue(fakeSegments);
+    }
+    const moduleRef = await builder.compile();
     t.app = moduleRef.createNestApplication({ rawBody: true, logger: false });
     t.app.setGlobalPrefix('api', { exclude: ['health/live', 'health/ready'] });
     t.app.useGlobalPipes(
@@ -94,9 +127,18 @@ export class CampaignsHarness {
     t.redis = t.app.get(RedisService);
     this.orchestration = t.app.get(CampaignOrchestrationProcessor);
     this.batches = t.app.get(CampaignBatchProcessor);
+    // Minute crons would race the database reset and the assertions, so they never run in tests.
+    t.app
+      .get(SchedulerRegistry)
+      .getCronJobs()
+      .forEach((job) => job.stop());
     // The real workers are closed so the test drives the processors deterministically.
     await this.orchestration.worker.close(true);
     await this.batches.worker.close(true);
+    this.abProcessor = t.app.get(CampaignAbProcessor);
+    await this.abProcessor.worker.close(true);
+    this.abService = t.app.get(CampaignAbService);
+    this.abQueue = t.app.get<Queue>(getQueueToken(QUEUES.CAMPAIGN_AB));
     this.batchQueue = t.app.get<Queue>(getQueueToken(QUEUES.CAMPAIGN_BATCH));
     this.orchestrationQueue = t.app.get<Queue>(getQueueToken(QUEUES.CAMPAIGN_ORCHESTRATION));
     this.events = t.app.get(DomainEventPublisher);
@@ -162,6 +204,74 @@ export class CampaignsHarness {
     await this.batches.process({ id: job.id, data: job.data, attemptsMade: 0 } as Job);
     return job;
   };
+
+  runJob = async (queue: Queue, jobId: string, processor: { process(job: Job): Promise<void> }) => {
+    const job = await queue.getJob(jobId);
+    if (!job) {
+      throw new Error(`Job ${jobId} was not enqueued`);
+    }
+    await processor.process({ id: job.id, name: job.name, data: job.data, attemptsMade: 0 } as Job);
+    return job;
+  };
+
+  createTemplate = async (
+    name: string,
+    components: unknown[],
+    variables: unknown[] = [],
+    status: 'APPROVED' | 'PENDING' = 'APPROVED',
+  ): Promise<string> => {
+    const row = await this.t.prisma.messageTemplate.create({
+      data: {
+        organizationId: this.tenant.organizationId,
+        channelId: this.channelId,
+        name,
+        language: 'en',
+        category: 'MARKETING',
+        status,
+        components: components as never,
+        variables: variables as never,
+      },
+    });
+    return row.id;
+  };
+
+  // Variant A is a plain body; variant B carries a fully dynamic URL button so its link is tracked.
+  createAbTemplates = async (): Promise<Record<'a' | 'b' | 'pending', string>> => ({
+    a: await this.createTemplate('ab_offer_a', [{ type: 'BODY', text: 'Offer A' }]),
+    b: await this.createTemplate(
+      'ab_offer_b',
+      [
+        { type: 'BODY', text: 'Offer B' },
+        { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'Shop', url: '{{1}}' }] },
+      ],
+      [{ component: 'button', name: '1', index: 0 }],
+    ),
+    pending: await this.createTemplate(
+      'ab_pending',
+      [{ type: 'BODY', text: 'Pending' }],
+      [],
+      'PENDING',
+    ),
+  });
+
+  abTestBody = (templates: Record<string, string>, overrides: Record<string, unknown> = {}) => ({
+    enabled: true,
+    testAudiencePercent: 50,
+    winnerMetric: 'click_rate',
+    decideAfterMinutes: 60,
+    autoSendWinner: true,
+    variants: [
+      { key: 'A', name: 'Plain', templateId: templates.a, weight: 50 },
+      {
+        key: 'B',
+        name: 'Button',
+        templateId: templates.b,
+        weight: 50,
+        variableMapping: { 'button.0.1': 'https://shop.example.com/sale' },
+      },
+    ],
+    ...overrides,
+  });
 
   recipients = (campaignId: string) => {
     return this.t.prisma.campaignRecipient.findMany({

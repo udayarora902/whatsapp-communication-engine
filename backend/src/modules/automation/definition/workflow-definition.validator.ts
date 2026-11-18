@@ -1,3 +1,4 @@
+import { checkRequiredEdges } from './edge-rules';
 import { validateNodeConfig } from './node-config.validator';
 import {
   DefinitionIssue,
@@ -179,36 +180,7 @@ function checkGraph(
         nodeId: node.id,
       });
     }
-    if (node.type === 'condition') {
-      for (const label of ['true', 'false']) {
-        if (!edges.some((edge) => edge.when === label)) {
-          errors.push({
-            code: 'MISSING_BRANCH',
-            message: `Condition ${node.id} needs an edge with when "${label}"`,
-            nodeId: node.id,
-          });
-        }
-      }
-    }
-    if (node.type === 'branch') {
-      const cases = Array.isArray(node.config.cases) ? (node.config.cases as string[]) : [];
-      for (const value of cases) {
-        if (!edges.some((edge) => edge.when === value)) {
-          errors.push({
-            code: 'MISSING_BRANCH',
-            message: `Branch ${node.id} needs an edge for case "${value}"`,
-            nodeId: node.id,
-          });
-        }
-      }
-      if (!edges.some((edge) => edge.when === 'default')) {
-        errors.push({
-          code: 'MISSING_BRANCH',
-          message: `Branch ${node.id} needs a default edge`,
-          nodeId: node.id,
-        });
-      }
-    }
+    checkRequiredEdges(node, edges, errors);
     if (node.config.onError === 'continue' && !edges.some((edge) => edge.when === 'error')) {
       warnings.push({
         code: 'NO_ERROR_EDGE',

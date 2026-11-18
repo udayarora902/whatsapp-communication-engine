@@ -21,6 +21,8 @@ import { CampaignAudienceService } from '../campaign-audience.service';
 import { computeBatchDelayMs } from '../campaign-batching';
 import { CampaignLifecycleService } from '../campaign-lifecycle.service';
 import { CampaignStatsService } from '../campaign-stats.service';
+import { CampaignAbConfigService } from '../ab/campaign-ab-config.service';
+import { CampaignAbService } from '../ab/campaign-ab.service';
 
 const ORCHESTRATION_LOCK_TTL_MS = 10 * 60 * 1000;
 
@@ -40,6 +42,8 @@ export class CampaignOrchestrationProcessor extends WorkerHost {
     private readonly usage: UsageService,
     private readonly notifications: NotificationsService,
     private readonly events: DomainEventPublisher,
+    private readonly abConfig: CampaignAbConfigService,
+    private readonly ab: CampaignAbService,
     @InjectQueue(QUEUES.CAMPAIGN_BATCH) private readonly batchQueue: Queue,
   ) {
     super();
@@ -113,6 +117,7 @@ export class CampaignOrchestrationProcessor extends WorkerHost {
       return;
     }
     await this.stats.recompute(campaignId);
+    await this.ab.scheduleDecision(campaign);
     this.events.publish(EVENTS.CAMPAIGN_STARTED, organizationId, { campaignId, totalRecipients });
     await this.notifications.notify({
       organizationId,
@@ -127,6 +132,7 @@ export class CampaignOrchestrationProcessor extends WorkerHost {
 
   private async fanOut(campaign: Campaign): Promise<'done' | 'aborted'> {
     const audience = (campaign.audience ?? {}) as CampaignAudience;
+    const abPlan = await this.abConfig.loadAssignmentPlan(campaign);
     let batchNumber = 0;
     try {
       for await (const contactIds of this.audience.iterate(
@@ -143,13 +149,20 @@ export class CampaignOrchestrationProcessor extends WorkerHost {
           );
           return 'aborted';
         }
-        const result = await this.audience.materializeBatch(campaign, contactIds, batchNumber);
+        const result = await this.audience.materializeBatch(
+          campaign,
+          contactIds,
+          batchNumber,
+          abPlan,
+        );
         if (result.eligible > 0) {
           await this.usage.assertWithinLimit(
             campaign.organizationId,
             'MESSAGES_SENT',
             result.eligible,
           );
+        }
+        if (result.sendable > 0) {
           await this.enqueueBatch(campaign, batchNumber);
         }
         batchNumber += 1;

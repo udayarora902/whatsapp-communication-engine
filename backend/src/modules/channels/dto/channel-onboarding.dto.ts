@@ -35,6 +35,15 @@ export class EmbeddedSignupDto {
   @Matches(/^\d{5,32}$/)
   phoneNumberId?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Existing six digit two step verification PIN. Send it when a previous attempt returned TWO_STEP_PIN_REQUIRED; the same code can be reused for ten minutes.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{6}$/)
+  pin?: string;
+
   @ApiPropertyOptional({ description: 'Channel name. Defaults to the verified business name.' })
   @IsOptional()
   @IsString()

@@ -11,6 +11,8 @@ export interface GraphRequestOptions {
   query?: Record<string, string | undefined>;
   retries?: number;
   timeoutMs?: number;
+  // Extra request headers, used for multipart uploads that set their own content type.
+  headers?: Record<string, string>;
 }
 
 export const GRAPH_HOST = 'https://graph.facebook.com';
@@ -52,9 +54,10 @@ export class MetaGraphClient {
         url.searchParams.set(key, value);
       }
     }
-    const headers: Record<string, string> = accessToken
-      ? { authorization: `Bearer ${accessToken}` }
-      : {};
+    const headers: Record<string, string> = {
+      ...(accessToken ? { authorization: `Bearer ${accessToken}` } : {}),
+      ...(options.headers ?? {}),
+    };
     const response = await this.guarded(() =>
       this.http.requestJson<T>(url.toString(), {
         method: options.method ?? 'GET',

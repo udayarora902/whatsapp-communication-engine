@@ -1,10 +1,11 @@
 import { TestApp, TestTenant } from './utils/test-app';
-import { bearer, PASSWORD } from './utils/security-helpers';
+import { bearer, enableMfa, PASSWORD, totp } from './utils/security-helpers';
 
 describe('Platform administration (e2e)', () => {
   const t = new TestApp();
   let admin: TestTenant;
   let customer: TestTenant;
+  let adminSecret = '';
 
   beforeAll(async () => {
     await t.init();
@@ -21,7 +22,65 @@ describe('Platform administration (e2e)', () => {
   });
 
   afterAll(async () => {
+    delete process.env.PLATFORM_ADMIN_ALLOWED_IPS;
     await t.close();
+  });
+
+  const clearStepUps = () => t.redis.deleteByPattern(`${t.redis.keyPrefix}:auth:step-up:*`);
+
+  it('requires MFA and then a recent step-up verification for operator endpoints', async () => {
+    const noMfa = await t
+      .http()
+      .get('/api/v1/admin/organizations')
+      .set(bearer(admin.accessToken))
+      .expect(403);
+    expect(noMfa.body.error.code).toBe('MFA_REQUIRED');
+
+    const { secret } = await enableMfa(t, admin.accessToken);
+    adminSecret = secret;
+    const stale = await t
+      .http()
+      .get('/api/v1/admin/organizations')
+      .set(bearer(admin.accessToken))
+      .expect(403);
+    expect(stale.body.error.code).toBe('STEP_UP_REQUIRED');
+
+    const wrong = await t
+      .http()
+      .post('/api/v1/auth/mfa/step-up')
+      .set(bearer(admin.accessToken))
+      .send({ code: totp(secret, 8) })
+      .expect(401);
+    expect(wrong.body.error.code).toBe('MFA_CODE_INVALID');
+    const stepped = await t
+      .http()
+      .post('/api/v1/auth/mfa/step-up')
+      .set(bearer(admin.accessToken))
+      .send({ code: totp(secret, 1) })
+      .expect(200);
+    expect(stepped.body.stepUpExpiresIn).toBe(600);
+    await t.http().get('/api/v1/admin/organizations').set(bearer(admin.accessToken)).expect(200);
+
+    const steps = { actorUserId: admin.userId, action: 'auth.mfa_step_up' };
+    expect(await t.prisma.auditLog.count({ where: steps })).toBe(1);
+  });
+
+  it('gates tenant access through the administrator override with the same step-up', async () => {
+    const tenantHeaders = {
+      ...bearer(admin.accessToken),
+      'x-organization-id': customer.organizationId,
+    };
+    await t.http().get('/api/v1/roles').set(tenantHeaders).expect(200);
+    const ttl = await t.redis.client.ttl(
+      (await t.redis.client.keys(`${t.redis.keyPrefix}:auth:step-up:*`))[0],
+    );
+    expect(ttl).toBeGreaterThan(590);
+    expect(ttl).toBeLessThanOrEqual(600);
+    await clearStepUps();
+    const res = await t.http().get('/api/v1/roles').set(tenantHeaders).expect(403);
+    expect(res.body.error.code).toBe('STEP_UP_REQUIRED');
+    // The administrator's own organization is a membership, which needs no step-up.
+    await t.http().get('/api/v1/roles').set(admin.headers).expect(200);
   });
 
   it('refuses non administrators', async () => {
@@ -37,6 +96,17 @@ describe('Platform administration (e2e)', () => {
       .set(bearer(customer.accessToken))
       .expect(403);
     await t.http().get('/api/v1/admin/organizations').expect(401);
+  });
+
+  it('restores the step-up for the remaining operator tests', async () => {
+    // Replayed codes are refused, so the test forgets the last accepted step as if time passed.
+    await t.redis.del(`${t.redis.keyPrefix}:auth:mfa-step:${admin.userId}`);
+    await t
+      .http()
+      .post('/api/v1/auth/mfa/step-up')
+      .set(bearer(admin.accessToken))
+      .send({ code: totp(adminSecret, 1) })
+      .expect(200);
   });
 
   it('lists and searches organizations with member counts and plans', async () => {
@@ -118,6 +188,43 @@ describe('Platform administration (e2e)', () => {
     );
   });
 
+  it('reserves channels.evolutionEnabled for operators and keeps it across tenant updates', async () => {
+    const orgPath = `/api/v1/organizations/${customer.organizationId}`;
+    const refused = await t
+      .http()
+      .patch(orgPath)
+      .set(customer.headers)
+      .send({ settings: { channels: { evolutionEnabled: true } } })
+      .expect(403);
+    expect(refused.body.error.code).toBe('PLATFORM_ADMIN_REQUIRED');
+    const enabled = await t
+      .http()
+      .post(`/api/v1/admin/organizations/${customer.organizationId}/channels/evolution`)
+      .set(bearer(admin.accessToken))
+      .send({ enabled: true, reason: 'pilot' })
+      .expect(200);
+    expect(enabled.body).toEqual({
+      id: customer.organizationId,
+      evolutionEnabled: true,
+      previous: false,
+    });
+    await t
+      .http()
+      .patch(orgPath)
+      .set(customer.headers)
+      .send({ settings: { inbox: { x: 1 } } })
+      .expect(200);
+    const org = await t.prisma.organization.findUniqueOrThrow({
+      where: { id: customer.organizationId },
+    });
+    expect(org.settings).toEqual(
+      expect.objectContaining({ channels: { evolutionEnabled: true }, inbox: { x: 1 } }),
+    );
+    expect(
+      await t.prisma.auditLog.count({ where: { action: 'admin.organization_evolution_changed' } }),
+    ).toBe(1);
+  });
+
   it('finds users by email and locks and unlocks them', async () => {
     const users = await t
       .http()
@@ -175,5 +282,17 @@ describe('Platform administration (e2e)', () => {
         { action: 'admin.user_unlocked', actorType: 'USER' },
       ]),
     );
+  });
+  it('restricts operator endpoints to the configured IP allowlist', async () => {
+    process.env.PLATFORM_ADMIN_ALLOWED_IPS = '10.0.0.0/8, 192.168.10.1';
+    const blocked = await t
+      .http()
+      .get('/api/v1/admin/organizations')
+      .set(bearer(admin.accessToken))
+      .expect(403);
+    expect(blocked.body.error.code).toBe('IP_NOT_ALLOWED');
+    process.env.PLATFORM_ADMIN_ALLOWED_IPS = '10.0.0.0/8,127.0.0.1/32,::1';
+    await t.http().get('/api/v1/admin/organizations').set(bearer(admin.accessToken)).expect(200);
+    delete process.env.PLATFORM_ADMIN_ALLOWED_IPS;
   });
 });

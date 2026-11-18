@@ -1,4 +1,10 @@
-import { computeStats, emptyStats, readStats, statusesBelow } from './campaign-stats';
+import {
+  computeStats,
+  counterFields,
+  emptyStats,
+  readStats,
+  statusesBelow,
+} from './campaign-stats';
 
 describe('campaign stats', () => {
   it('rolls later funnel stages into earlier counters and computes rates', () => {
@@ -67,5 +73,30 @@ describe('campaign stats', () => {
     expect(readStats(null)).toEqual({});
     expect(readStats([1])).toEqual({});
     expect(readStats({ sent: 3 })).toEqual({ sent: 3 });
+  });
+
+  it('adds click and conversion counters with rates against deliveries', () => {
+    const stats = computeStats({ DELIVERED: 8, READ: 2 }, {}, new Date(), {
+      engagement: { clicked: 9, uniqueClicks: 5, converted: 2, revenueMinor: 12_500 },
+      holdoutPending: 3,
+    });
+    expect(stats).toMatchObject({
+      clicked: 9,
+      uniqueClicks: 5,
+      converted: 2,
+      revenueMinor: 12_500,
+      clickRate: 0.5,
+      conversionRate: 0.2,
+      holdoutPending: 3,
+    });
+    expect(emptyStats()).toMatchObject({ clicked: 0, clickRate: 0, conversionRate: 0 });
+    expect(emptyStats().variants).toBeUndefined();
+  });
+
+  it('never writes attribution fields back during a recompute', () => {
+    const fields = counterFields(computeStats({ SENT: 1 }, { attributedRevenue: 5 }));
+    expect(fields).not.toHaveProperty('attributedRevenue');
+    expect(fields).not.toHaveProperty('attributedOrderIds');
+    expect(fields).toHaveProperty('sent', 1);
   });
 });

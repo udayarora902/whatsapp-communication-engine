@@ -3,6 +3,10 @@ import { Prisma } from '@prisma/client';
 export const RETENTION_BATCH_SIZE = 5000;
 export const RETENTION_PAUSE_MS = 50;
 export const PROCESSED_WEBHOOK_EVENTS_DAYS = 30;
+// Click history backs year over year campaign comparisons, so it outlives most operational data.
+export const LINK_CLICKS_DAYS = 400;
+// Expired short links stop redirecting; their rows are kept a while for support questions.
+export const EXPIRED_TRACKED_LINK_GRACE_DAYS = 90;
 export const REFRESH_SESSION_GRACE_DAYS = 30;
 export const MESSAGES_DAYS_MIN = 30;
 export const MESSAGES_DAYS_MAX = 3650;

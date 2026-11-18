@@ -142,12 +142,25 @@ describe('Evolution API v2 request contract', () => {
     const { http, provider } = setup(sendText);
     await expect(
       provider.sendMessage(ctx, { type: 'template', to: '9198', name: 'x', language: 'en' }),
-    ).rejects.toMatchObject({ code: 'UNSUPPORTED_MESSAGE_TYPE', kind: 'TERMINAL' });
+    ).rejects.toMatchObject({ code: 'CAPABILITY_NOT_SUPPORTED', kind: 'TERMINAL' });
+    await expect(
+      provider.sendMessage(ctx, {
+        type: 'rich',
+        to: '9198',
+        content: { kind: 'buttons', body: 'Pick', buttons: [{ id: 'a', title: 'A' }] },
+      }),
+    ).rejects.toMatchObject({ code: 'CAPABILITY_NOT_SUPPORTED', kind: 'TERMINAL' });
     await expect(provider.createTemplate()).rejects.toMatchObject({
       code: 'TEMPLATES_UNSUPPORTED',
     });
     expect(http.requestJson).not.toHaveBeenCalled();
-    expect(provider.getCapabilities()).toMatchObject({ unofficial: true, template: false });
+    expect(provider.getCapabilities()).toMatchObject({
+      unofficial: true,
+      template: false,
+      commerce: false,
+      flows: false,
+      contacts: false,
+    });
   });
 
   it('downloads media as base64 and enforces the size cap', async () => {

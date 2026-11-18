@@ -136,6 +136,9 @@ describe('Analytics (e2e)', () => {
       replied: 1,
       replyRate: 0.5,
       attributedRevenue: 1500,
+      totalClicks: 0,
+      conversions: 0,
+      revenuePerMessage: 750,
     });
     expect(o.agents[0]).toMatchObject({
       userId: owner.userId,
@@ -155,7 +158,12 @@ describe('Analytics (e2e)', () => {
       .query({ from, to })
       .set(owner.headers)
       .expect(200);
-    expect(campaigns.body[0]).toMatchObject({ name: 'Diwali, sale', recipients: 2, replied: 1 });
+    expect(campaigns.body[0]).toMatchObject({
+      name: 'Diwali, sale',
+      recipients: 2,
+      replied: 1,
+      attributionSource: 'reply',
+    });
     const agents = await t
       .http()
       .get('/api/v1/analytics/agents')
@@ -200,7 +208,8 @@ describe('Analytics (e2e)', () => {
     expect(res.headers['content-type']).toContain('text/csv');
     const lines = res.text.split('\r\n');
     expect(lines[0]).toBe(
-      'id,name,status,createdAt,startedAt,completedAt,totalRecipients,recipients,sent,delivered,read,replied,failed,replyRate,attributedRevenue',
+      'id,name,status,createdAt,startedAt,completedAt,totalRecipients,recipients,sent,delivered,read,replied,failed,replyRate,attributedRevenue,' +
+        'totalClicks,uniqueClicks,clickThroughRate,conversions,conversionRate,attributedRevenueMinor,attributionSource,revenuePerMessage',
     );
     expect(lines[1]).toContain('"Diwali, sale"');
     const overview = await t

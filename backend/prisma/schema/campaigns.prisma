@@ -90,6 +90,7 @@ model CampaignRecipient {
   @@index([campaignId, batchNumber])
   @@index([campaignId, variantKey, status])
   @@index([contactId, campaignId])
+  @@index([contactId, clickedAt])
   @@index([messageId])
   @@map("campaign_recipients")
 }

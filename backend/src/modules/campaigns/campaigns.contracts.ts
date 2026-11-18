@@ -1,4 +1,5 @@
 import { CampaignRecipientStatus } from '@prisma/client';
+import { VariantMetrics } from './ab/campaign-ab-winner';
 
 // Audience definition stored in Campaign.audience. Any combination is passed through to SegmentsService.
 export interface CampaignAudience {
@@ -22,6 +23,17 @@ export interface CampaignStats {
   deliveryRate: number;
   readRate: number;
   replyRate: number;
+  // Total non bot clicks on tracked links of the campaign.
+  clicked: number;
+  // Recipients that clicked at least once (campaign_recipients.clickedAt).
+  uniqueClicks: number;
+  converted: number;
+  revenueMinor: number;
+  clickRate: number;
+  conversionRate: number;
+  // Present on A/B campaigns: metrics per variant and recipients still held back for the winner.
+  variants?: Record<string, VariantMetrics>;
+  holdoutPending?: number;
   attributedRevenue?: number;
   attributedOrders?: number;
   attributedOrderIds?: string[];
@@ -40,6 +52,9 @@ export interface BatchJobData {
   batchNumber: number;
   // Number of times this batch was re-enqueued because the campaign was paused or still queuing.
   requeueCount?: number;
+  // Set on A/B holdout batches sent with the winner so their job ids never collide with the test
+  // cohort jobs of the same batch number.
+  phase?: 'winner';
 }
 
 export type RecipientStatusCounts = Partial<Record<CampaignRecipientStatus, number>>;

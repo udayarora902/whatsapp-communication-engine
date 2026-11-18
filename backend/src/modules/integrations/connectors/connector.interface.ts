@@ -5,6 +5,11 @@ export type ConnectorAuthType = 'oauth' | 'api_key' | 'webhook_secret' | 'smtp';
 export type NormalizedEventType =
   | 'order.created'
   | 'order.delivered'
+  | 'order.cancelled'
+  | 'order.shipped'
+  | 'order.out_for_delivery'
+  | 'refund.created'
+  | 'payment_link.paid'
   | 'payment.failed'
   | 'payment.captured'
   | 'cart.abandoned'
@@ -23,9 +28,34 @@ export interface NormalizedOrderItem {
   name: string;
   quantity: number;
   price: number;
+  sku?: string;
+  variantId?: string;
+  productId?: string;
 }
 
-export interface NormalizedOrder {
+// Commerce details richer providers (Shopify) fill in. Every field is optional so simple
+// connectors keep producing the basic order shape.
+export interface NormalizedOrderDetails {
+  name?: string;
+  paymentGateway?: string;
+  isCod?: boolean;
+  financialStatus?: string;
+  shippingCity?: string;
+  shippingPincode?: string;
+  trackingNumber?: string;
+  trackingUrl?: string;
+  carrier?: string;
+  discountCodes?: string[];
+  customerLocale?: string;
+  checkoutToken?: string;
+  cancelReason?: string;
+  refundId?: string;
+  refundAmount?: number;
+  fulfillmentId?: string;
+  shipmentStatus?: string;
+}
+
+export interface NormalizedOrder extends NormalizedOrderDetails {
   id: string;
   number?: string;
   amount: number;

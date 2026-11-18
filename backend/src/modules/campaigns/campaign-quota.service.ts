@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../../infra/prisma/prisma.service';
+import { PrismaService, TransactionClient } from '../../infra/prisma/prisma.service';
 import { BillingService } from '../billing/billing.service';
 
 export function startOfUtcMonth(now = new Date()): Date {
@@ -16,8 +16,13 @@ export class CampaignQuotaService {
     private readonly billing: BillingService,
   ) {}
 
-  startedThisMonth(organizationId: string, excludeId?: string, now = new Date()): Promise<number> {
-    return this.prisma.campaign.count({
+  startedThisMonth(
+    organizationId: string,
+    excludeId?: string,
+    now = new Date(),
+    client: TransactionClient = this.prisma,
+  ): Promise<number> {
+    return client.campaign.count({
       where: {
         organizationId,
         ...(excludeId ? { NOT: { id: excludeId } } : {}),
@@ -29,5 +34,22 @@ export class CampaignQuotaService {
   async assertCanStart(organizationId: string, campaignId: string): Promise<void> {
     const count = await this.startedThisMonth(organizationId, campaignId);
     await this.billing.assertEntityLimit(organizationId, 'campaignsPerMonth', count);
+  }
+
+  // Count and state change run under a transaction scoped advisory lock keyed on the organization,
+  // so two concurrent starts cannot both see the last free slot. The plan snapshot is warmed first
+  // because the limit check must not wait for a second pooled connection while holding the lock.
+  async withStartLock<T>(
+    organizationId: string,
+    campaignId: string,
+    transition: (tx: TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    await this.billing.getSnapshot(organizationId);
+    return this.prisma.runInTransaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${organizationId}::text))`;
+      const count = await this.startedThisMonth(organizationId, campaignId, new Date(), tx);
+      await this.billing.assertEntityLimit(organizationId, 'campaignsPerMonth', count);
+      return transition(tx);
+    });
   }
 }

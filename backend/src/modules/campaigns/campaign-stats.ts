@@ -1,5 +1,36 @@
 import { CampaignRecipientStatus } from '@prisma/client';
+import { VariantMetrics } from './ab/campaign-ab-winner';
 import { CampaignStats, RecipientStatusCounts } from './campaigns.contracts';
+
+export interface EngagementCounts {
+  clicked: number;
+  uniqueClicks: number;
+  converted: number;
+  revenueMinor: number;
+}
+
+export interface StatsExtras {
+  engagement?: EngagementCounts;
+  variants?: Record<string, VariantMetrics>;
+  holdoutPending?: number;
+}
+
+// Attribution fields are owned by the revenue listener and merged atomically in SQL, so a
+// recompute must never write them back from a possibly stale read.
+export const ATTRIBUTION_KEYS = [
+  'attributedRevenue',
+  'attributedOrders',
+  'attributedOrderIds',
+  'attributionCurrency',
+] as const;
+
+export function counterFields(stats: CampaignStats): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...stats };
+  for (const key of ATTRIBUTION_KEYS) {
+    delete out[key];
+  }
+  return out;
+}
 
 // Ordering used to refuse downgrades when provider events arrive out of order. REPLIED sits on top
 // because a reply proves delivery, while FAILED and SKIPPED are terminal and never overwritten.
@@ -30,12 +61,19 @@ function rate(numerator: number, denominator: number): number {
 
 // Builds the counters block from grouped recipient counts. Delivery rate is measured against
 // everything handed to the provider, read rate against deliveries and reply rate against sends,
-// which mirrors how WhatsApp reports its own funnel.
+// which mirrors how WhatsApp reports its own funnel. Click and conversion rates use deliveries.
 export function computeStats(
   counts: RecipientStatusCounts,
   previous: Partial<CampaignStats> = {},
   now = new Date(),
+  extras: StatsExtras = {},
 ): CampaignStats {
+  const engagement = extras.engagement ?? {
+    clicked: 0,
+    uniqueClicks: 0,
+    converted: 0,
+    revenueMinor: 0,
+  };
   const n = (s: CampaignRecipientStatus) => counts[s] ?? 0;
   const replied = n('REPLIED');
   const read = n('READ') + replied;
@@ -54,6 +92,14 @@ export function computeStats(
     deliveryRate: rate(delivered, attempted),
     readRate: rate(read, delivered),
     replyRate: rate(replied, sent),
+    clicked: engagement.clicked,
+    uniqueClicks: engagement.uniqueClicks,
+    converted: engagement.converted,
+    revenueMinor: engagement.revenueMinor,
+    clickRate: rate(engagement.uniqueClicks, delivered),
+    conversionRate: rate(engagement.converted, delivered),
+    ...(extras.variants ? { variants: extras.variants } : {}),
+    ...(extras.holdoutPending !== undefined ? { holdoutPending: extras.holdoutPending } : {}),
     attributedRevenue: previous.attributedRevenue ?? 0,
     attributedOrders: previous.attributedOrders ?? 0,
     attributedOrderIds: previous.attributedOrderIds ?? [],

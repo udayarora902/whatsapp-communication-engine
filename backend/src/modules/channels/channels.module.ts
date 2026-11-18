@@ -12,6 +12,7 @@ import { EvolutionClient } from './providers/evolution/evolution.client';
 import { EvolutionProvider } from './providers/evolution/evolution.provider';
 import { MetaCloudProvider } from './providers/meta-cloud/meta-cloud.provider';
 import { MetaEmbeddedSignupApi } from './providers/meta-cloud/meta-embedded-signup.api';
+import { MetaFlowsApi } from './providers/meta-cloud/meta-flows.api';
 import { MetaGraphClient } from './providers/meta-cloud/meta-graph.client';
 import { MockProvider } from './providers/mock/mock.provider';
 import { ProviderRegistry } from './providers/provider.registry';
@@ -23,6 +24,7 @@ import { ProviderRegistry } from './providers/provider.registry';
   providers: [
     MetaGraphClient,
     MetaEmbeddedSignupApi,
+    MetaFlowsApi,
     MetaCloudProvider,
     MockProvider,
     EvolutionClient,
@@ -43,6 +45,8 @@ import { ProviderRegistry } from './providers/provider.registry';
     MetaCloudProvider,
     MockProvider,
     EvolutionProvider,
+    EvolutionChannelsService,
+    MetaFlowsApi,
   ],
 })
 export class ChannelsModule {}

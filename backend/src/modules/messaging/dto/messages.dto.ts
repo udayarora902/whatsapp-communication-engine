@@ -1,14 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { MessageDirection, MessageStatus, MessageType } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
-  IsDate,
-  IsEnum,
   IsIn,
-  IsInt,
   IsLatitude,
   IsLongitude,
   IsObject,
@@ -16,14 +12,23 @@ import {
   IsString,
   IsUUID,
   IsUrl,
-  Matches,
-  Max,
   MaxLength,
-  Min,
-  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { OutboundMessageType } from '../messaging.contracts';
+import { CatalogMessageDto, ProductListMessageDto, ProductMessageDto } from './rich-commerce.dto';
+import { ContactCardDto, ReactionMessageDto } from './rich-contacts.dto';
+import {
+  ButtonsMessageDto,
+  CtaUrlMessageDto,
+  FlowMessageDto,
+  ListMessageDto,
+  LocationRequestMessageDto,
+} from './rich-interactive.dto';
+import { TemplateRefDto } from './template-message.dto';
+
+export { ListMessagesQueryDto } from './list-messages.dto';
+export { TemplateComponentDto, TemplateParameterDto, TemplateRefDto } from './template-message.dto';
 
 export const OUTBOUND_TYPES: OutboundMessageType[] = [
   'TEXT',
@@ -35,74 +40,17 @@ export const OUTBOUND_TYPES: OutboundMessageType[] = [
   'STICKER',
   'INTERACTIVE',
   'LOCATION',
+  'BUTTONS',
+  'LIST',
+  'CTA_URL',
+  'PRODUCT',
+  'PRODUCT_LIST',
+  'CATALOG',
+  'LOCATION_REQUEST',
+  'FLOW',
+  'REACTION',
+  'CONTACTS',
 ];
-
-const PARAMETER_TYPES = [
-  'text',
-  'image',
-  'video',
-  'document',
-  'payload',
-  'currency',
-  'date_time',
-] as const;
-
-export class TemplateParameterDto {
-  @ApiProperty({ enum: PARAMETER_TYPES })
-  @IsIn(PARAMETER_TYPES)
-  type!: (typeof PARAMETER_TYPES)[number];
-
-  @ApiProperty()
-  @IsString()
-  @MaxLength(2048)
-  value!: string;
-}
-
-export class TemplateComponentDto {
-  @ApiProperty({ enum: ['header', 'body', 'button'] })
-  @IsIn(['header', 'body', 'button'])
-  type!: 'header' | 'body' | 'button';
-
-  @ApiPropertyOptional({ description: 'Button sub type, for example quick_reply or url' })
-  @IsOptional()
-  @IsString()
-  @MaxLength(32)
-  subType?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  @Max(9)
-  index?: number;
-
-  @ApiProperty({ type: [TemplateParameterDto] })
-  @IsArray()
-  @ArrayMaxSize(20)
-  @ValidateNested({ each: true })
-  @Type(() => TemplateParameterDto)
-  parameters!: TemplateParameterDto[];
-}
-
-export class TemplateRefDto {
-  @ApiProperty()
-  @IsString()
-  @Matches(/^[a-z0-9_]{1,512}$/)
-  name!: string;
-
-  @ApiProperty({ example: 'en_US' })
-  @IsString()
-  @MaxLength(16)
-  language!: string;
-
-  @ApiPropertyOptional({ type: [TemplateComponentDto] })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(12)
-  @ValidateNested({ each: true })
-  @Type(() => TemplateComponentDto)
-  components?: TemplateComponentDto[];
-}
 
 export class MediaRefDto {
   @ApiPropertyOptional({ description: 'Storage key returned by POST /media' })
@@ -212,6 +160,68 @@ export class SendMessageDto {
   @Type(() => LocationDto)
   location?: LocationDto;
 
+  @ApiPropertyOptional({ type: ButtonsMessageDto, description: 'Content for type BUTTONS' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ButtonsMessageDto)
+  buttons?: ButtonsMessageDto;
+
+  @ApiPropertyOptional({ type: ListMessageDto, description: 'Content for type LIST' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ListMessageDto)
+  list?: ListMessageDto;
+
+  @ApiPropertyOptional({ type: CtaUrlMessageDto, description: 'Content for type CTA_URL' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CtaUrlMessageDto)
+  ctaUrl?: CtaUrlMessageDto;
+
+  @ApiPropertyOptional({ type: ProductMessageDto, description: 'Content for type PRODUCT' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProductMessageDto)
+  product?: ProductMessageDto;
+
+  @ApiPropertyOptional({ type: ProductListMessageDto, description: 'Content for PRODUCT_LIST' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ProductListMessageDto)
+  productList?: ProductListMessageDto;
+
+  @ApiPropertyOptional({ type: CatalogMessageDto, description: 'Content for type CATALOG' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CatalogMessageDto)
+  catalog?: CatalogMessageDto;
+
+  @ApiPropertyOptional({ type: LocationRequestMessageDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => LocationRequestMessageDto)
+  locationRequest?: LocationRequestMessageDto;
+
+  @ApiPropertyOptional({ type: ReactionMessageDto, description: 'Content for type REACTION' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ReactionMessageDto)
+  reaction?: ReactionMessageDto;
+
+  @ApiPropertyOptional({ type: [ContactCardDto], description: 'Content for type CONTACTS' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => ContactCardDto)
+  contacts?: ContactCardDto[];
+
+  @ApiPropertyOptional({ type: FlowMessageDto, description: 'Content for type FLOW' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => FlowMessageDto)
+  flow?: FlowMessageDto;
+
   @ApiPropertyOptional({ description: 'Client supplied key; replays return the original message' })
   @IsOptional()
   @IsString()
@@ -222,63 +232,4 @@ export class SendMessageDto {
   @IsOptional()
   @IsBoolean()
   skipConsentCheck?: boolean;
-}
-
-export class ListMessagesQueryDto {
-  @ApiPropertyOptional({ description: 'Full text search over the message body' })
-  @IsOptional()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  q?: string;
-
-  @ApiPropertyOptional({ enum: MessageType })
-  @IsOptional()
-  @IsEnum(MessageType)
-  type?: MessageType;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  conversationId?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUUID()
-  contactId?: string;
-
-  @ApiPropertyOptional({ enum: MessageStatus })
-  @IsOptional()
-  @IsEnum(MessageStatus)
-  status?: MessageStatus;
-
-  @ApiPropertyOptional({ enum: MessageDirection })
-  @IsOptional()
-  @IsEnum(MessageDirection)
-  direction?: MessageDirection;
-
-  @ApiPropertyOptional({ description: 'Created at or after (ISO 8601)' })
-  @IsOptional()
-  @Type(() => Date)
-  @IsDate()
-  from?: Date;
-
-  @ApiPropertyOptional({ description: 'Created before (ISO 8601)' })
-  @IsOptional()
-  @Type(() => Date)
-  @IsDate()
-  to?: Date;
-
-  @ApiPropertyOptional({ description: 'Message id of the last item from the previous page' })
-  @IsOptional()
-  @IsUUID()
-  cursor?: string;
-
-  @ApiPropertyOptional({ default: 50, maximum: 200 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(200)
-  limit = 50;
 }

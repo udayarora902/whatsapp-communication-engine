@@ -15,6 +15,12 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import {
+  AwayMessageDto,
+  BusinessHoursDto,
+  CsatSettingsDto,
+  GreetingMessageDto,
+} from './inbox-automation-settings.dto';
 
 export class AssignmentRuleDto {
   @ApiPropertyOptional()
@@ -65,4 +71,35 @@ export class UpdateInboxSettingsDto {
   @Min(1)
   @Max(43200)
   resolutionSlaMinutes?: number | null;
+
+  @ApiPropertyOptional({ type: BusinessHoursDto, description: 'Null removes the schedule' })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BusinessHoursDto)
+  businessHours?: BusinessHoursDto | null;
+
+  @ApiPropertyOptional({ type: AwayMessageDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AwayMessageDto)
+  awayMessage?: AwayMessageDto;
+
+  @ApiPropertyOptional({ type: GreetingMessageDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GreetingMessageDto)
+  greetingMessage?: GreetingMessageDto;
+
+  @ApiPropertyOptional({ default: 30, minimum: 0, maximum: 1440 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  autoReplySkipIfHumanActiveMinutes?: number;
+
+  @ApiPropertyOptional({ type: CsatSettingsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CsatSettingsDto)
+  csat?: CsatSettingsDto;
 }

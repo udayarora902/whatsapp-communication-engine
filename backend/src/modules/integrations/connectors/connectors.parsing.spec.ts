@@ -26,13 +26,15 @@ describe('Shopify parsing', () => {
     expect(event.contact.phone).toBe('+919876543210');
     expect(event.contact.email).toBe('a@example.com');
     expect(event.order).toMatchObject({ number: '#1001', amount: 199.5, currency: 'INR' });
-    expect(event.order?.items).toEqual([{ name: 'Tea', quantity: 2, price: 99.75 }]);
+    expect(event.order?.items).toEqual([
+      expect.objectContaining({ name: 'Tea', quantity: 2, price: 99.75 }),
+    ]);
   });
 
-  it('prefers customer.phone when present and maps fulfilled orders', () => {
+  it('prefers customer.phone when present and maps fulfilled orders to shipped', () => {
     const payload = { ...order, customer: { ...order.customer, phone: '+14155550100' } };
     const [event] = parseShopifyWebhook(payload, { 'x-shopify-topic': 'orders/fulfilled' });
-    expect(event.eventType).toBe('order.delivered');
+    expect(event.eventType).toBe('order.shipped');
     expect(event.contact.phone).toBe('+14155550100');
   });
 

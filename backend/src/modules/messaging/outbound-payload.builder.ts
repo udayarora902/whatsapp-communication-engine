@@ -6,6 +6,7 @@ import {
   OutboundMediaKind,
   OutboundPayload,
   OutboundTemplateComponent,
+  RichContent,
 } from '../channels/providers/provider.interface';
 import { ProviderError } from '../channels/providers/provider.errors';
 
@@ -23,6 +24,7 @@ interface StoredPayload {
   media?: { storageKey?: string; url?: string; caption?: string; filename?: string };
   interactive?: Record<string, unknown>;
   location?: { latitude: number; longitude: number; name?: string; address?: string };
+  rich?: RichContent;
 }
 
 // Media links handed to the provider must be fetchable from the public internet, so stored objects
@@ -36,6 +38,11 @@ export class OutboundPayloadBuilder {
   async build(message: Message, contactPhoneE164: string): Promise<OutboundPayload> {
     const to = toWaId(contactPhoneE164);
     const payload = (message.payload ?? {}) as StoredPayload;
+    // Rich messages are stored as INTERACTIVE, REACTION or CONTACTS; the structured content wins
+    // over the raw interactive passthrough.
+    if (payload.rich) {
+      return { type: 'rich', to, content: payload.rich };
+    }
     switch (message.type) {
       case MessageType.TEXT:
         return { type: 'text', to, text: message.body ?? payload.text ?? '' };

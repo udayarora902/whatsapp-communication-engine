@@ -14,6 +14,12 @@ export const NODE_TYPES = [
   'invoke_ai_agent',
   'notify',
   'google_sheets_append',
+  'wait_for_reply',
+  'shopify_tag_order',
+  'shopify_cancel_order',
+  'shopify_add_note',
+  'shopify_create_discount',
+  'razorpay_payment_link',
   'end',
 ] as const;
 
@@ -25,7 +31,12 @@ export const TRIGGER_TYPES = [
   'contact.tag_added',
   'message.received',
   'order.created',
+  'order.cancelled',
+  'order.shipped',
+  'order.out_for_delivery',
   'order.delivered',
+  'order.prepaid_converted',
+  'refund.created',
   'payment.failed',
   'cart.abandoned',
   'scheduled',
@@ -35,8 +46,13 @@ export const TRIGGER_TYPES = [
 
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 
-// Events an execution may pause on with a wait node of kind untilEvent.
-export const WAITABLE_EVENTS = ['message.received'] as const;
+// Events an execution may pause on with a wait node of kind untilEvent. Order events resume only
+// executions of the same contact, and for order scoped executions only the same order.
+export const WAITABLE_EVENTS = [
+  'message.received',
+  'order.created',
+  'order.prepaid_converted',
+] as const;
 export type WaitableEvent = (typeof WAITABLE_EVENTS)[number];
 
 export const MAX_NODES = 200;
@@ -81,7 +97,16 @@ export interface SendMessageConfig extends CommonNodeConfig {
   channelId: string;
   type: 'TEXT' | 'TEMPLATE';
   text?: string;
-  template?: { name: string; language: string; variables?: string[] };
+  // quickReplyPayloads fill the template's quick reply buttons in order, so replies come back
+  // with a known id that wait_for_reply and branch nodes can match.
+  template?: {
+    name: string;
+    language: string;
+    variables?: string[];
+    quickReplyPayloads?: string[];
+  };
+  // Rewrites URLs (text body, template variables) into tracked short links.
+  trackLinks?: boolean;
 }
 
 export interface TagConfig extends CommonNodeConfig {

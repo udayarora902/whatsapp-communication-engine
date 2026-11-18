@@ -9,9 +9,9 @@ import {
   MessageDirection,
   MessageStatus,
   OptInStatus,
+  MessageType,
   Prisma,
   ProviderKind,
-  TemplateStatus,
   UsageMeter,
 } from '@prisma/client';
 import { Queue } from 'bullmq';
@@ -28,12 +28,17 @@ import { UsageService } from '../billing/usage.service';
 import { asRecord } from '../channels/channel-credentials.service';
 import { ChannelsService } from '../channels/channels.service';
 import { ContactsService } from '../contacts/contacts.service';
-import { validateTemplateParameters } from '../templates/template-variables';
-import { TemplatesService } from '../templates/templates.service';
 import { ConversationsCoreService } from './conversations-core.service';
-import { OutboundMessagePort, SendMessageInput } from './messaging.contracts';
-import { assertContentForType, bodyFor, CAPABILITY_FOR_TYPE, payloadFor } from './outbound-content';
+import {
+  OutboundMessagePort,
+  SendMessageInput,
+  TemplateComponentInput,
+} from './messaging.contracts';
+import { assertContentForType, bodyFor, capabilityFor, payloadFor } from './outbound-content';
+import { isRichType, RICH_TYPES, richBody } from './rich-content';
+import { PreparedRichContent, RichContentResolver } from './rich-content.resolver';
 import { isWithinServiceWindow } from './service-window';
+import { TemplateSendPreparer } from './template-send.preparer';
 
 export interface MessageSendJobData {
   messageId: string;
@@ -49,7 +54,8 @@ export class MessagingService implements OutboundMessagePort {
     private readonly channels: ChannelsService,
     private readonly contacts: ContactsService,
     private readonly conversations: ConversationsCoreService,
-    private readonly templates: TemplatesService,
+    private readonly templates: TemplateSendPreparer,
+    private readonly rich: RichContentResolver,
     private readonly storage: StorageService,
     private readonly usage: UsageService,
     @InjectQueue(QUEUES.MESSAGE_SEND) private readonly queue: Queue<MessageSendJobData>,
@@ -74,16 +80,20 @@ export class MessagingService implements OutboundMessagePort {
     const channel = await this.channels.requireConnected(
       organizationId,
       input.channelId,
-      CAPABILITY_FOR_TYPE[input.type],
+      capabilityFor(input.type),
     );
     const contact = await this.resolveContact(input);
     await this.assertConsent(input, contact);
     const conversation = await this.resolveConversation(input, contact);
     this.assertServiceWindow(input, channel, conversation);
-    const templateId = await this.resolveTemplate(input, channel);
+    const template = await this.templates.prepare(input, channel);
+    const rich = isRichType(input.type)
+      ? await this.rich.prepare(input, channel, conversation)
+      : undefined;
     if (input.media?.storageKey) {
       this.assertTenantMedia(organizationId, input.media.storageKey);
     }
+    const content = this.contentFor(input, template?.components, rich);
 
     let message: Message;
     try {
@@ -95,13 +105,13 @@ export class MessagingService implements OutboundMessagePort {
           contactId: contact.id,
           provider: channel.provider,
           direction: MessageDirection.OUTBOUND,
-          type: input.type,
+          type: content.type,
           status: MessageStatus.QUEUED,
-          body: bodyFor(input),
-          payload: payloadFor(input) as Prisma.InputJsonValue,
+          body: content.body,
+          payload: content.payload as Prisma.InputJsonValue,
           mediaKey: input.media?.storageKey,
           mediaMimeType: input.media?.mimeType,
-          templateId,
+          templateId: template?.templateId,
           campaignId: input.campaignId,
           executionId: input.executionId,
           senderUserId: input.senderUserId,
@@ -220,48 +230,25 @@ export class MessagingService implements OutboundMessagePort {
     }
   }
 
-  private async resolveTemplate(
+  // Rich types are stored under their WhatsApp message type with the resolved content in
+  // payload.rich; template sends keep the components with any generated flow tokens.
+  private contentFor(
     input: SendMessageInput,
-    channel: Channel,
-  ): Promise<string | undefined> {
-    if (input.type !== 'TEMPLATE' || !input.template) {
-      return undefined;
+    components: TemplateComponentInput[] | undefined,
+    rich: PreparedRichContent | undefined,
+  ): { type: MessageType; body: string | null; payload: Record<string, unknown> } {
+    if (rich && isRichType(input.type)) {
+      return {
+        type: RICH_TYPES[input.type].stored,
+        body: richBody(rich.content),
+        payload: { rich: rich.content, ...rich.refs },
+      };
     }
-    const template = await this.templates.findByName(
-      input.organizationId,
-      channel.id,
-      input.template.name,
-      input.template.language,
-    );
-    if (!template) {
-      throw new NotFoundDomainError(
-        'Template',
-        `${input.template.name}/${input.template.language}`,
-      );
+    const payload = payloadFor(input);
+    if (input.template && components) {
+      payload.template = { ...input.template, components };
     }
-    if (template.status !== TemplateStatus.APPROVED) {
-      throw new DomainError(
-        'TEMPLATE_NOT_APPROVED',
-        `Template is ${template.status.toLowerCase()}`,
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        {
-          templateId: template.id,
-          status: template.status,
-        },
-      );
-    }
-    const validation = validateTemplateParameters(template.components, input.template.components);
-    if (!validation.ok) {
-      throw new DomainError(
-        'TEMPLATE_PARAM_MISMATCH',
-        'Template parameters do not match the template',
-        HttpStatus.UNPROCESSABLE_ENTITY,
-        {
-          errors: validation.errors,
-        },
-      );
-    }
-    return template.id;
+    return { type: input.type as MessageType, body: bodyFor(input), payload };
   }
 
   private assertTenantMedia(organizationId: string, storageKey: string): void {

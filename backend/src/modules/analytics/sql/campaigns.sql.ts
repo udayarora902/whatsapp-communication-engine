@@ -16,12 +16,18 @@ export interface CampaignSqlRow {
   read: number;
   replied: number;
   failed: number;
-  attributedRevenue: number;
+  clicked: number;
+  converted: number;
+  revenueMinor: number | bigint;
+  statsRevenue: number;
+  totalClicks: number;
+  uniqueClicks: number;
 }
 
 export const CAMPAIGN_ROW_LIMIT = 500;
 
 // Recipient milestones are timestamps, so a READ recipient also counts as sent and delivered.
+// Bot clicks (link preview crawlers) are excluded and unique clicks count distinct contacts.
 export function campaignTableSql(organizationId: string, range: AnalyticsRange): Prisma.Sql {
   return Prisma.sql`
     SELECT
@@ -32,15 +38,24 @@ export function campaignTableSql(organizationId: string, range: AnalyticsRange):
       count(r.id) FILTER (WHERE r."readAt" IS NOT NULL)::int AS read,
       count(r.id) FILTER (WHERE r."repliedAt" IS NOT NULL)::int AS replied,
       count(r.id) FILTER (WHERE r.status = 'FAILED')::int AS failed,
+      count(r.id) FILTER (WHERE r."clickedAt" IS NOT NULL)::int AS clicked,
+      count(r.id) FILTER (WHERE r."convertedAt" IS NOT NULL)::int AS converted,
+      COALESCE(sum(r."revenueMinor"), 0)::bigint AS "revenueMinor",
       COALESCE(NULLIF(regexp_replace(c.stats->>'attributedRevenue', '[^0-9.]', '', 'g'), '')::numeric, 0)::float8
-        AS "attributedRevenue"
+        AS "statsRevenue",
+      lc."totalClicks", lc."uniqueClicks"
     FROM campaigns c
     LEFT JOIN campaign_recipients r ON r."campaignId" = c.id
+    LEFT JOIN LATERAL (
+      SELECT count(*)::int AS "totalClicks", count(DISTINCT k."contactId")::int AS "uniqueClicks"
+      FROM link_clicks k
+      WHERE k."campaignId" = c.id AND k."organizationId" = c."organizationId" AND NOT k."isBot"
+    ) lc ON true
     WHERE ${orgFilter('c', organizationId)}
       AND c."deletedAt" IS NULL
       AND ${betweenFilter(col('c', 'createdAt'), range)}
       ${channelFilter('c', range)}
-    GROUP BY c.id
+    GROUP BY c.id, lc."totalClicks", lc."uniqueClicks"
     ORDER BY c."createdAt" DESC
     LIMIT ${CAMPAIGN_ROW_LIMIT}`;
 }

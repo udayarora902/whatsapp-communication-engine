@@ -10,51 +10,21 @@ import { ChannelHealthCron } from '../src/modules/channels/channel-health.cron';
 import { ChannelHealthService } from '../src/modules/channels/channel-health.service';
 import { MetaGraphClient } from '../src/modules/channels/providers/meta-cloud/meta-graph.client';
 import { metaErrorFromResponse } from '../src/modules/channels/providers/provider.errors';
-import debugToken from '../src/modules/channels/providers/meta-cloud/fixtures/debug-token.response.json';
-import phoneNumbers from '../src/modules/channels/providers/meta-cloud/fixtures/phone-numbers.response.json';
 import instanceCreate from '../src/modules/channels/providers/evolution/fixtures/instance-create.response.json';
-import connect from '../src/modules/channels/providers/evolution/fixtures/connect.response.json';
 import upsertText from '../src/modules/channels/providers/evolution/fixtures/webhook-messages-upsert.json';
 import connectionUpdate from '../src/modules/channels/providers/evolution/fixtures/webhook-connection-update.json';
 import { OutboundSendHandler } from '../src/modules/messaging/outbound-send.handler';
 import { WebhookDispatchService } from '../src/modules/messaging/webhook-dispatch.service';
 import { TestApp, TestTenant } from './utils/test-app';
-
-const WABA = '102290129340398';
-const PHONE = '106540352242922';
-
-// Graph fake keyed by path. Health checks after signup read the phone number record.
-const graphCalls: Array<{ path: string; token: string | null; options?: Record<string, unknown> }> =
-  [];
-let phoneFailure: unknown = null;
-const fakeGraph = {
-  version: 'v21.0',
-  call: async (path: string, token: string | null, options?: Record<string, unknown>) => {
-    graphCalls.push({ path, token, options });
-    if (path === 'oauth/access_token') return { access_token: 'EAAG-business-token-0001' };
-    if (path === 'debug_token') return debugToken;
-    if (path === `${WABA}/phone_numbers`) return phoneNumbers;
-    if (path.endsWith('/register') || path.endsWith('/subscribed_apps')) return { success: true };
-    if (path === PHONE) {
-      if (phoneFailure) throw phoneFailure;
-      return { id: PHONE, display_phone_number: '+91 98111 11111', quality_rating: 'GREEN' };
-    }
-    return {};
-  },
-};
-
-const httpCalls: Array<{ url: string; options: Record<string, unknown> }> = [];
-const fakeHttp = {
-  requestJson: async (url: string, options: Record<string, unknown> = {}) => {
-    httpCalls.push({ url, options });
-    const path = new URL(url).pathname;
-    let body: unknown = {};
-    if (path === '/instance/create') body = instanceCreate;
-    else if (path.startsWith('/instance/connect/')) body = connect;
-    else if (path.startsWith('/message/sendText/')) body = { key: { id: 'BAE5EVOLUTION0001' } };
-    return { status: 201, headers: {}, body, rawBody: '' };
-  },
-};
+import {
+  fakeGraph,
+  fakeHttp,
+  graphCalls,
+  graphState,
+  httpCalls,
+  PHONE,
+  WABA,
+} from './channels.harness';
 
 describe('Channels onboarding (e2e)', () => {
   const t = new TestApp();
@@ -167,6 +137,17 @@ describe('Channels onboarding (e2e)', () => {
       .set(tenant.headers)
       .send({ name: 'Gateway' })
       .expect(400);
+    const optOut = await api()
+      .post('/api/v1/channels/evolution')
+      .set(tenant.headers)
+      .send({ name: 'Gateway', acknowledgeUnofficial: true })
+      .expect(403);
+    expect(optOut.body.error.code).toBe('PROVIDER_DISABLED_FOR_ORGANIZATION');
+    // Only platform admins may enable the unofficial adapter, so the test flips the stored flag.
+    await t.prisma.organization.update({
+      where: { id: tenant.organizationId },
+      data: { settings: { channels: { evolutionEnabled: true } } },
+    });
     const res = await api()
       .post('/api/v1/channels/evolution')
       .set(tenant.headers)
@@ -252,6 +233,17 @@ describe('Channels onboarding (e2e)', () => {
     expect(row).toMatchObject({ status: 'ACCEPTED', providerMessageId: 'BAE5EVOLUTION0001' });
     const send = httpCalls.find((c) => c.url.includes('/message/sendText/'));
     expect(send?.options.body).toMatchObject({ number: '919855555555', text: 'On its way' });
+    const rich = await api()
+      .post('/api/v1/messages')
+      .set(tenant.headers)
+      .send({
+        channelId: evolutionId,
+        contactId: inbound.contactId,
+        type: 'BUTTONS',
+        buttons: { body: 'Track?', buttons: [{ id: 'track', title: 'Track' }] },
+      })
+      .expect(422);
+    expect(rich.body.error.code).toBe('CAPABILITY_NOT_SUPPORTED');
   });
 
   it('enforces the plan channel limit on every creation path', async () => {
@@ -273,7 +265,7 @@ describe('Channels onboarding (e2e)', () => {
       .on('channel.status_changed', (e: { payload: Record<string, unknown> }) =>
         changes.push(e.payload),
       );
-    phoneFailure = metaErrorFromResponse(401, {
+    graphState.phoneFailure = metaErrorFromResponse(401, {
       error: { code: 190, message: 'Session has expired' },
     });
     const cron = new ChannelHealthCron(
@@ -291,6 +283,6 @@ describe('Channels onboarding (e2e)', () => {
       previous: 'CONNECTED',
       status: 'ERROR',
     });
-    phoneFailure = null;
+    graphState.phoneFailure = null;
   });
 });

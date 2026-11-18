@@ -31,6 +31,31 @@ export function dedupeBucket(occurredAt: Date, windowMinutes: number): string {
   return String(Math.floor(occurredAt.getTime() / (minutes * 60000)));
 }
 
+// Commerce events deduplicate for the lifetime of the entity rather than a time window: a store
+// may deliver the same shipment through orders/fulfilled and fulfillments/create hours apart, and
+// a customer must still get one message per order and flow.
+const LIFETIME_DEDUPE_FIELDS: Record<string, string> = {
+  'order.created': 'orderId',
+  'order.cancelled': 'orderId',
+  'order.shipped': 'orderId',
+  'order.out_for_delivery': 'orderId',
+  'order.delivered': 'orderId',
+  'order.prepaid_converted': 'orderId',
+  'refund.created': 'refundId',
+};
+
+export function lifetimeDedupePart(
+  eventName: string,
+  payload: Record<string, unknown>,
+): string | null {
+  const field = LIFETIME_DEDUPE_FIELDS[eventName];
+  const value = field ? payload[field] : undefined;
+  if ((typeof value === 'string' && value.length > 0) || typeof value === 'number') {
+    return `${field}=${value}`;
+  }
+  return null;
+}
+
 // The key is unique per workflow, so repeated deliveries of the same event inside the dedupe
 // window collide on the (workflowId, dedupeKey) constraint and are skipped.
 export function computeDedupeKey(input: {
@@ -40,6 +65,10 @@ export function computeDedupeKey(input: {
   occurredAt: Date;
   windowMinutes?: number;
 }): string {
+  const lifetime = lifetimeDedupePart(input.eventName, input.payload);
+  if (lifetime) {
+    return [input.workflowId, input.eventName, lifetime].join(':');
+  }
   const window = input.windowMinutes ?? DEFAULT_DEDUPE_WINDOW_MINUTES;
   return [
     input.workflowId,

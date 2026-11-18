@@ -17,6 +17,7 @@ const SNAPSHOT_TTL_SECONDS = 60;
 @Injectable()
 export class UserSecurityStateService {
   private readonly accessTtlSeconds: number;
+  private readonly refreshTtlSeconds: number;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -25,6 +26,7 @@ export class UserSecurityStateService {
     config: ConfigService,
   ) {
     this.accessTtlSeconds = config.get<number>('auth.accessTtlSeconds') ?? 900;
+    this.refreshTtlSeconds = config.get<number>('auth.refreshTtlSeconds') ?? 2592000;
   }
 
   get(userId: string): Promise<UserSecuritySnapshot | null> {
@@ -63,6 +65,26 @@ export class UserSecurityStateService {
 
   async isFamilyRevoked(familyId: string): Promise<boolean> {
     return (await this.redis.client.exists(this.familyKey(familyId))) === 1;
+  }
+
+  // Records that a session family was created by an SSO login whose connection trusts the identity
+  // provider's MFA, which then satisfies security.requireMfa for that organization only.
+  async markSsoMfaTrusted(familyId: string, organizationId: string): Promise<void> {
+    await this.redis.client.set(
+      this.ssoMfaKey(familyId),
+      organizationId,
+      'EX',
+      this.refreshTtlSeconds,
+    );
+  }
+
+  async isSsoMfaTrusted(familyId: string, organizationIds: string[]): Promise<boolean> {
+    const trusted = await this.redis.client.get(this.ssoMfaKey(familyId));
+    return trusted !== null && organizationIds.includes(trusted);
+  }
+
+  private ssoMfaKey(familyId: string): string {
+    return this.redis.key('auth', 'sso-mfa', familyId);
   }
 
   private familyKey(familyId: string): string {

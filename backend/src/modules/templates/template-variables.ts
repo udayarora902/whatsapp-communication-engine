@@ -1,32 +1,19 @@
 import { TemplateComponentInput } from '../messaging/messaging.contracts';
+import { asComponents, ComponentRecord, variablesInText } from './template-components.util';
+import { richTemplateErrors } from './template-send.validator';
 
+export { asComponents, variablesInText } from './template-components.util';
+
+export type { ComponentRecord } from './template-components.util';
+export { assertTemplateComponentsShape } from './template-components.validator';
+
+// Card level placeholders of carousel templates use card_body and card_button with the card index
+// in card, so consumers that only know header, body and button ignore them safely.
 export interface TemplateVariable {
-  component: 'header' | 'body' | 'button';
+  component: 'header' | 'body' | 'button' | 'card_body' | 'card_button';
   name: string;
   index?: number;
-}
-
-interface ComponentRecord {
-  type?: string;
-  format?: string;
-  text?: string;
-  url?: string;
-  buttons?: ComponentRecord[];
-}
-
-const VARIABLE_PATTERN = /{{\s*([a-zA-Z0-9_]+)\s*}}/g;
-
-function asComponents(components: unknown): ComponentRecord[] {
-  return Array.isArray(components)
-    ? components.filter((c): c is ComponentRecord => !!c && typeof c === 'object')
-    : [];
-}
-
-export function variablesInText(text: string | undefined): string[] {
-  if (!text) {
-    return [];
-  }
-  return Array.from(new Set(Array.from(text.matchAll(VARIABLE_PATTERN), (m) => m[1])));
+  card?: number;
 }
 
 // Extracts the placeholders a template expects, grouped by the component that carries them.
@@ -45,8 +32,31 @@ export function extractTemplateVariables(components: unknown): TemplateVariable[
           out.push({ component: 'button', name, index }),
         );
       });
+    } else if (type === 'CAROUSEL') {
+      out.push(...cardVariables(component));
     }
   }
+  return out;
+}
+
+function cardVariables(carousel: ComponentRecord): TemplateVariable[] {
+  const out: TemplateVariable[] = [];
+  (carousel.cards ?? []).forEach((card, cardIndex) => {
+    for (const part of asComponents(card.components)) {
+      const type = part.type?.toUpperCase();
+      if (type === 'BODY') {
+        variablesInText(part.text).forEach((name) =>
+          out.push({ component: 'card_body', name, card: cardIndex }),
+        );
+      } else if (type === 'BUTTONS') {
+        (part.buttons ?? []).forEach((button, index) => {
+          variablesInText(button.url).forEach((name) =>
+            out.push({ component: 'card_button', name, card: cardIndex, index }),
+          );
+        });
+      }
+    }
+  });
   return out;
 }
 
@@ -108,28 +118,6 @@ export function validateTemplateParameters(
       errors.push(`Button index ${component.index} does not exist on this template`);
     }
   }
+  errors.push(...richTemplateErrors(stored, supplied));
   return { ok: errors.length === 0, errors };
-}
-
-export function assertTemplateComponentsShape(components: unknown): string[] {
-  const errors: string[] = [];
-  const list = asComponents(components);
-  if (list.length === 0) {
-    errors.push('components must be a non empty array');
-    return errors;
-  }
-  const bodies = list.filter((c) => c.type?.toUpperCase() === 'BODY');
-  if (bodies.length !== 1) {
-    errors.push('exactly one BODY component is required');
-  } else if (!bodies[0].text || bodies[0].text.length > 1024) {
-    errors.push('BODY text is required and must be at most 1024 characters');
-  }
-  const headers = list.filter((c) => c.type?.toUpperCase() === 'HEADER');
-  if (headers.length > 1) {
-    errors.push('at most one HEADER component is allowed');
-  }
-  if (headers[0]?.format?.toUpperCase() === 'TEXT' && (headers[0].text?.length ?? 0) > 60) {
-    errors.push('HEADER text must be at most 60 characters');
-  }
-  return errors;
 }

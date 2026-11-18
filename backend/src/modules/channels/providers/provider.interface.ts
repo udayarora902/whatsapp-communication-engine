@@ -6,6 +6,9 @@ import {
   TemplateCategory,
   TemplateStatus,
 } from '@prisma/client';
+import { OutboundPayload } from './outbound-payload.types';
+
+export * from './outbound-payload.types';
 
 // Decrypted context handed to a provider for one call. Credentials never leave the worker or
 // API process and are never persisted in this shape.
@@ -28,46 +31,15 @@ export interface ProviderCapabilities {
   templateManagement: boolean;
   webhooks: boolean;
   maxMediaBytes: number;
+  // Added after the first channels were created. Stored capability rows may lack them, so
+  // channel-guards falls back to per provider defaults when a key is missing.
+  contacts?: boolean;
+  commerce?: boolean;
+  flows?: boolean;
   // True for adapters that drive WhatsApp outside the official Business Platform. API responses
   // surface it so clients can warn tenants about the ban and compliance risk.
   unofficial?: boolean;
 }
-
-export type OutboundMediaKind = 'image' | 'video' | 'document' | 'audio' | 'sticker';
-
-export interface OutboundTemplateComponent {
-  type: 'header' | 'body' | 'button';
-  subType?: string;
-  index?: number;
-  parameters: Array<{ type: string; value: string }>;
-}
-
-export type OutboundPayload =
-  | { type: 'text'; to: string; text: string; previewUrl?: boolean }
-  | {
-      type: 'template';
-      to: string;
-      name: string;
-      language: string;
-      components?: OutboundTemplateComponent[];
-    }
-  | {
-      type: 'media';
-      to: string;
-      mediaType: OutboundMediaKind;
-      url: string;
-      caption?: string;
-      filename?: string;
-    }
-  | { type: 'interactive'; to: string; interactive: Record<string, unknown> }
-  | {
-      type: 'location';
-      to: string;
-      latitude: number;
-      longitude: number;
-      name?: string;
-      address?: string;
-    };
 
 export interface SendResult {
   providerMessageId: string;
@@ -141,7 +113,31 @@ export interface NormalizedInboundMessage {
   location?: { latitude: number; longitude: number; name?: string; address?: string };
   interactive?: Record<string, unknown>;
   contextProviderMessageId?: string;
+  // Click to WhatsApp ad or post that started this message, when present.
+  referral?: InboundReferral;
+  // Completed WhatsApp Flow (interactive nfm_reply) with its parsed response_json.
+  flowReply?: InboundFlowReply;
   raw: unknown;
+}
+
+export interface InboundReferral {
+  sourceUrl?: string;
+  sourceId?: string;
+  sourceType?: string;
+  headline?: string;
+  body?: string;
+  mediaType?: string;
+  imageUrl?: string;
+  videoUrl?: string;
+  thumbnailUrl?: string;
+  ctwaClid?: string;
+}
+
+export interface InboundFlowReply {
+  name?: string;
+  body?: string;
+  flowToken?: string;
+  response: Record<string, unknown>;
 }
 
 export interface NormalizedStatusUpdate {

@@ -32,8 +32,19 @@ export interface HandlerContext {
   evaluation: EvaluationContext;
 }
 
-export type WaitInstruction =
-  { kind: 'until'; resumeAt: Date } | { kind: 'event'; untilEvent: string; timeoutAt: Date };
+export interface EventWaitInstruction {
+  kind: 'event';
+  untilEvent: string;
+  timeoutAt: Date;
+  // Only replies whose id is listed resume the execution (wait_for_reply).
+  replyIds?: string[];
+  // A reply that quotes a different message than this one does not resume the execution.
+  contextMessageId?: string | null;
+  // Edge label followed when the wait times out instead of the regular outgoing edge.
+  timeoutEdge?: string;
+}
+
+export type WaitInstruction = { kind: 'until'; resumeAt: Date } | EventWaitInstruction;
 
 export interface HandlerResult {
   output?: unknown;

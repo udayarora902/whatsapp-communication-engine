@@ -142,14 +142,23 @@ export class InboxGateway implements OnGatewayInit, OnGatewayConnection {
     }
     let userId: string;
     let tokenId: string;
+    let sessionId: string | undefined;
     try {
       const payload = await this.tokens.verifyAccess(token);
       userId = payload.sub;
       tokenId = payload.jti;
+      // The session id lets SSO sessions that satisfied MFA at the identity provider pass the
+      // organization's requireMfa policy, exactly as they do over HTTP.
+      sessionId = payload.sid;
     } catch {
       throw new Error('UNAUTHORIZED');
     }
-    const principal = await this.principals.buildUserPrincipal(userId, organizationId, tokenId);
+    const principal = await this.principals.buildUserPrincipal(
+      userId,
+      organizationId,
+      tokenId,
+      sessionId,
+    );
     if (!principal || !this.authorization.hasAll(principal, [PERMISSIONS.INBOX_READ])) {
       this.logger.debug(`Socket rejected for user ${userId} on organization ${organizationId}`);
       throw new Error('FORBIDDEN');

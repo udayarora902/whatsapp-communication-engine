@@ -103,6 +103,61 @@ const DESCRIPTIONS: Record<string, { description: string; example: Record<string
     description: 'An automation workflow execution completed or failed.',
     example: { workflowId: IDS.workflow, executionId: IDS.execution, status: 'COMPLETED' },
   },
+  [EVENTS.LINK_CLICKED]: {
+    description: 'A customer clicked a tracked link sent in a campaign or automation.',
+    example: {
+      linkId: '7c1e4b9a-3d2f-4e6a-8b5c-0f9d1a2e3b47',
+      campaignId: IDS.campaign,
+      contactId: IDS.contact,
+      variantKey: 'A',
+      messageId: null,
+      firstClick: true,
+    },
+  },
+  [EVENTS.LINK_CONVERSION]: {
+    description: 'An order was attributed to a campaign by the customer last tracked click.',
+    example: {
+      campaignId: IDS.campaign,
+      contactId: IDS.contact,
+      orderId: '5123456789',
+      revenueMinor: 249900,
+      currency: 'INR',
+    },
+  },
+  [EVENTS.CAMPAIGN_AB_WINNER_SELECTED]: {
+    description: 'An A/B test picked a winning variant, automatically or by a manual choice.',
+    example: {
+      campaignId: IDS.campaign,
+      winnerKey: 'B',
+      metric: 'click_rate',
+      source: 'automatic',
+      lowSample: false,
+      variants: [
+        { key: 'A', delivered: 480, readRate: 0.71, clickRate: 0.09 },
+        { key: 'B', delivered: 476, readRate: 0.74, clickRate: 0.13 },
+      ],
+    },
+  },
+  [EVENTS.WHATSAPP_FLOW_COMPLETED]: {
+    description: 'A customer submitted a WhatsApp Flow form.',
+    example: {
+      flowId: '2c7e9a41-5b3d-4f8e-a6c2-9d1b0e7f3a58',
+      responseId: '8a1d6f3c-2e9b-4c7a-b5d4-0f3e9a2c6b17',
+      contactId: IDS.contact,
+      conversationId: IDS.conversation,
+      fields: { full_name: 'Asha Rao', preferred_date: '2026-12-05' },
+    },
+  },
+  [EVENTS.CONVERSATION_AD_REFERRAL]: {
+    description: 'A conversation started from a Click to WhatsApp ad or post.',
+    example: {
+      conversationId: IDS.conversation,
+      contactId: IDS.contact,
+      sourceId: '120210000000000001',
+      sourceType: 'ad',
+      ctwaClid: 'ARAkLkA8rmlFeiCktEJQ',
+    },
+  },
 };
 
 export function envelopeExample(type: string, data: Record<string, unknown>) {

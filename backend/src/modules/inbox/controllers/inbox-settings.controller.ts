@@ -7,6 +7,7 @@ import {
 import { RequirePermissions } from '../../../common/decorators/permissions.decorator';
 import { AuthPrincipal } from '../../../common/types/auth-principal';
 import { PERMISSIONS } from '../../rbac/permissions.catalog';
+import { isWithinBusinessHours, nextOpening } from '../business-hours';
 import { UpdateInboxSettingsDto } from '../dto/inbox-settings.dto';
 import { InboxMetricsService } from '../inbox-metrics.service';
 import { InboxSettingsService } from '../inbox-settings.service';
@@ -40,5 +41,19 @@ export class InboxSettingsController {
   @RequirePermissions(PERMISSIONS.INBOX_READ)
   getMetrics(@CurrentOrganizationId() organizationId: string) {
     return this.metrics.snapshot(organizationId);
+  }
+
+  @Get('business-hours/status')
+  @RequirePermissions(PERMISSIONS.INBOX_READ)
+  async businessHoursStatus(@CurrentOrganizationId() organizationId: string) {
+    const { businessHours } = await this.settings.get(organizationId);
+    const now = new Date();
+    const open = isWithinBusinessHours(businessHours, now);
+    return {
+      configured: businessHours !== null,
+      timezone: businessHours?.timezone ?? null,
+      open,
+      nextOpeningAt: open ? null : (nextOpening(businessHours, now)?.toISOString() ?? null),
+    };
   }
 }

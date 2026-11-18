@@ -29,7 +29,50 @@ export interface CampaignRow {
   replied: number;
   failed: number;
   replyRate: number;
+  totalClicks: number;
+  uniqueClicks: number;
+  clickThroughRate: number;
+  conversions: number;
+  conversionRate: number;
+  attributedRevenueMinor: number;
   attributedRevenue: number;
+  attributionSource: 'click' | 'reply' | 'none';
+  revenuePerMessage: number;
+}
+
+export interface CampaignTotals {
+  count: number;
+  sent: number;
+  delivered: number;
+  read: number;
+  replied: number;
+  replyRate: number;
+  totalClicks: number;
+  uniqueClicks: number;
+  clickThroughRate: number;
+  conversions: number;
+  conversionRate: number;
+  attributedRevenueMinor: number;
+  attributedRevenue: number;
+  revenuePerMessage: number;
+}
+
+export interface FunnelReport {
+  campaignId: string | null;
+  range: { from: string; to: string } | null;
+  sent: number;
+  delivered: number;
+  read: number;
+  clicked: number;
+  converted: number;
+  rates: {
+    deliveryRate: number;
+    readRate: number;
+    clickThroughRate: number;
+    conversionRate: number;
+    clickToConversionRate: number;
+  };
+  attributedRevenueMinor: number;
 }
 
 export interface OverviewReport {
@@ -51,15 +94,7 @@ export interface OverviewReport {
     readRate: number;
     failedRate: number;
   };
-  campaigns: {
-    count: number;
-    sent: number;
-    delivered: number;
-    read: number;
-    replied: number;
-    replyRate: number;
-    attributedRevenue: number;
-  };
+  campaigns: CampaignTotals;
   agents: AgentRow[];
   ai: {
     runs: number;

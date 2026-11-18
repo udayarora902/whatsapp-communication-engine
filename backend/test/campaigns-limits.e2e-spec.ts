@@ -90,4 +90,37 @@ describe('Campaigns plan limits and template media (e2e)', () => {
     });
     expect((await h.campaign(sixth.id)).status).toBe('DRAFT');
   });
+
+  it('serializes concurrent starts so campaignsPerMonth is never exceeded', async () => {
+    const other = await t.createTenant();
+    const channel = await t.createMockChannel(other.organizationId);
+    await t
+      .http()
+      .post('/api/v1/billing/subscription/change')
+      .set(other.headers)
+      .send({ planKey: 'free', billingInterval: 'MONTHLY' })
+      .expect(200);
+    const contact = await t.prisma.contact.create({
+      data: { organizationId: other.organizationId, phoneE164: '+919811100001' },
+    });
+    const ids: string[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const res = await t
+        .http()
+        .post('/api/v1/campaigns')
+        .set(other.headers)
+        .send({ name: `Race ${i}`, channelId: channel.id, audience: { contactIds: [contact.id] } })
+        .expect(201);
+      ids.push(res.body.id);
+    }
+    const results = await Promise.all(
+      ids.map((id) => t.http().post(`/api/v1/campaigns/${id}/start`).set(other.headers)),
+    );
+    const statuses = results.map((r) => r.status).sort();
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 402, 402]);
+    const queued = await t.prisma.campaign.count({
+      where: { organizationId: other.organizationId, status: 'QUEUING' },
+    });
+    expect(queued).toBe(5);
+  });
 });

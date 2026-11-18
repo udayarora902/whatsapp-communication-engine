@@ -10,8 +10,8 @@ import { BatchJobData, STALE_PENDING_RECIPIENT_MS, batchJobId } from './campaign
 import { PlanLimitExceededError } from '../billing/billing.errors';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CampaignLifecycleService } from './campaign-lifecycle.service';
-import { CampaignQuotaService } from './campaign-quota.service';
 import { CampaignStatsService } from './campaign-stats.service';
+import { CampaignAbReconciler } from './ab/campaign-ab-reconciler';
 
 const LOCK_TTL_MS = 55_000;
 const SCHEDULED_PAGE = 100;
@@ -37,7 +37,7 @@ export class CampaignSchedulerCron {
     private readonly locks: DistributedLockService,
     private readonly lifecycle: CampaignLifecycleService,
     private readonly stats: CampaignStatsService,
-    private readonly quota: CampaignQuotaService,
+    private readonly abReconciler: CampaignAbReconciler,
     private readonly notifications: NotificationsService,
     @InjectQueue(QUEUES.CAMPAIGN_BATCH) private readonly batchQueue: Queue,
   ) {}
@@ -52,17 +52,7 @@ export class CampaignSchedulerCron {
         take: SCHEDULED_PAGE,
       });
       for (const campaign of due) {
-        if (!(await this.withinMonthlyQuota(campaign))) {
-          continue;
-        }
-        const moved = await this.lifecycle.systemTransition(
-          campaign.organizationId,
-          campaign.id,
-          'SCHEDULED',
-          'QUEUING',
-        );
-        if (moved) {
-          await this.lifecycle.enqueueOrchestration(campaign.organizationId, campaign.id);
+        if (await this.promote(campaign)) {
           this.logger.log(`Scheduled campaign ${campaign.id} promoted to QUEUING`);
         }
       }
@@ -71,10 +61,9 @@ export class CampaignSchedulerCron {
 
   // A scheduled campaign over the monthly plan limit goes back to DRAFT with an in-app notice
   // instead of retrying every minute.
-  private async withinMonthlyQuota(campaign: { id: string; organizationId: string }) {
+  private async promote(campaign: { id: string; organizationId: string }): Promise<boolean> {
     try {
-      await this.quota.assertCanStart(campaign.organizationId, campaign.id);
-      return true;
+      return await this.lifecycle.startScheduled(campaign.organizationId, campaign.id);
     } catch (error) {
       if (!(error instanceof PlanLimitExceededError)) {
         throw error;
@@ -131,7 +120,7 @@ export class CampaignSchedulerCron {
     await this.underLock('campaigns:reconcile', async () => {
       const running = await this.prisma.campaign.findMany({
         where: { status: 'RUNNING', deletedAt: null },
-        select: { id: true, organizationId: true },
+        select: { id: true, organizationId: true, abTest: true },
         take: RUNNING_PAGE,
       });
       if (running.length === 0) {
@@ -140,9 +129,15 @@ export class CampaignSchedulerCron {
       const liveJobIds = await this.liveBatchJobIds();
       const staleBefore = new Date(Date.now() - STALE_PENDING_RECIPIENT_MS);
       for (const campaign of running) {
+        // A/B holdout rows wait for the winner on purpose and are not stale until released.
         const batches = await this.prisma.campaignRecipient.groupBy({
           by: ['batchNumber'],
-          where: { campaignId: campaign.id, status: 'PENDING', createdAt: { lt: staleBefore } },
+          where: {
+            campaignId: campaign.id,
+            status: 'PENDING',
+            createdAt: { lt: staleBefore },
+            ...this.abReconciler.pendingFilter(campaign.abTest),
+          },
         });
         for (const batch of batches) {
           const prefix = batchJobId(campaign.id, batch.batchNumber);
@@ -155,6 +150,11 @@ export class CampaignSchedulerCron {
         }
       }
     });
+  }
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async reconcileAbDecisions(): Promise<void> {
+    await this.underLock('campaigns:ab-reconcile', () => this.abReconciler.reconcile());
   }
 
   private async liveBatchJobIds(): Promise<Set<string>> {
@@ -179,7 +179,7 @@ export class CampaignSchedulerCron {
     this.logger.warn(`Re-enqueued stale batch ${batchNumber} of campaign ${campaign.id}`);
   }
 
-  private async underLock(name: string, fn: () => Promise<void>): Promise<void> {
+  private async underLock(name: string, fn: () => Promise<unknown>): Promise<void> {
     const lock = await this.locks.acquire(name, LOCK_TTL_MS);
     if (!lock) {
       return;

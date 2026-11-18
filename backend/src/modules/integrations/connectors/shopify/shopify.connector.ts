@@ -21,16 +21,25 @@ import { hmacSha256, safeEqual, verifyHmac } from '../signatures';
 import { parseShopifyWebhook } from './shopify.parser';
 
 export const SHOPIFY_SHOP_REGEX = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/i;
-export const SHOPIFY_API_VERSION = '2024-10';
+export const SHOPIFY_API_VERSION = '2025-01';
 export const SHOPIFY_WEBHOOK_TOPICS = [
   'orders/create',
+  'orders/cancelled',
   'orders/fulfilled',
+  'fulfillments/create',
+  'fulfillments/update',
+  'refunds/create',
   'checkouts/create',
   'checkouts/update',
   'customers/create',
+  'products/update',
+  'products/delete',
   'app/uninstalled',
 ];
-const SHOPIFY_SCOPES = 'read_orders,read_customers,read_checkouts,write_webhooks';
+// write_orders and write_discounts back the commerce flow actions (tag, cancel, note, discount);
+// read_products feeds the product catalog sync.
+const SHOPIFY_SCOPES =
+  'read_orders,write_orders,read_customers,read_checkouts,write_discounts,write_webhooks,read_products';
 const HMAC_HEADER = 'x-shopify-hmac-sha256';
 
 export function assertShopDomain(shop: string | undefined): string {

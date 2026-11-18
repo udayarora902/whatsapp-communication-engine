@@ -52,6 +52,8 @@ export class RetentionService {
     deleted.webhookDeliveries = await del.webhookDeliveries(now, policy.webhookDeliveriesDays);
     deleted.integrationEvents = await del.integrationEvents(now, policy.integrationEventsDays);
     deleted.aiRuns = await del.aiRuns(now, policy.aiRunsDays);
+    deleted.linkClicks = await del.linkClicks(now);
+    deleted.expiredTrackedLinks = await del.expiredTrackedLinks(now);
     deleted.auditLogs = await del.auditLogs(now, policy.auditLogsDays);
     deleted.refreshSessions = await del.refreshSessions(now);
     deleted.verificationTokens = await del.verificationTokens(now);

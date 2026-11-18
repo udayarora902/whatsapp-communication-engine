@@ -4,7 +4,8 @@ import { DomainEvent } from '../../../common/events/event-names';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { SegmentsService } from '../../segments/segments.service';
 import { ContextBuilder, buildEvaluationContext, ContactWithTags } from '../engine/context-builder';
-import { ExecutionEngineService } from '../engine/execution-engine.service';
+import { ExecutionEngineService, PendingWait } from '../engine/execution-engine.service';
+import { waitAcceptsEvent } from '../engine/wait-match';
 import { ConditionGroup } from '../expressions/condition.types';
 import { evaluateCondition } from '../expressions/condition-evaluator';
 import { WorkflowCacheService } from '../workflow-cache.service';
@@ -80,11 +81,16 @@ export class TriggerDispatchService {
         status: ExecutionStatus.WAITING,
         context: { path: ['waitingFor', 'event'], equals: event.name },
       },
-      select: { id: true },
+      select: { id: true, context: true, triggerEvent: true },
       take: 100,
     });
     let resumed = 0;
     for (const execution of waiting) {
+      const pending = (execution.context as { waitingFor?: PendingWait }).waitingFor;
+      const trigger = (execution.triggerEvent ?? {}) as { payload?: Record<string, unknown> };
+      if (!pending || !waitAcceptsEvent(pending, trigger.payload ?? {}, event.payload ?? {})) {
+        continue;
+      }
       if (await this.engine.resumeFromEvent(execution.id, event.payload)) {
         resumed += 1;
       }

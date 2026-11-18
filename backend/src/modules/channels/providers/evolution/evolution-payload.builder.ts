@@ -6,8 +6,9 @@ export interface EvolutionSendRequest {
   body: Record<string, unknown>;
 }
 
-// Maps a provider neutral payload onto the Evolution v2 message endpoints. Templates and
-// interactive messages have no unofficial equivalent and fail terminally.
+// Maps a provider neutral payload onto the Evolution v2 message endpoints. Templates, interactive
+// and rich messages (buttons, lists, products, flows, reactions, contacts) have no supported
+// unofficial equivalent and fail terminally with the same code the enqueue capability check uses.
 export function buildEvolutionSend(payload: OutboundPayload): EvolutionSendRequest {
   switch (payload.type) {
     case 'text':
@@ -46,10 +47,12 @@ export function buildEvolutionSend(payload: OutboundPayload): EvolutionSendReque
           address: payload.address ?? '',
         },
       };
-    default:
-      throw new ProviderError(`Evolution channels cannot send ${payload.type} messages`, {
-        code: 'UNSUPPORTED_MESSAGE_TYPE',
+    default: {
+      const label = payload.type === 'rich' ? payload.content.kind : payload.type;
+      throw new ProviderError(`Evolution channels cannot send ${label} messages`, {
+        code: 'CAPABILITY_NOT_SUPPORTED',
         kind: 'TERMINAL',
       });
+    }
   }
 }

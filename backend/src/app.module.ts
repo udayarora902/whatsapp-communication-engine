@@ -41,7 +41,9 @@ import { UsersModule } from './modules/users/users.module';
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        throttlers: [{ name: 'default', ttl: 60000, limit: 300 }],
+        throttlers: [
+          { name: 'default', ttl: 60000, limit: Number(process.env.THROTTLE_LIMIT_PER_MINUTE ?? 300) },
+        ],
         skipIf: () => config.get<string>('env') === 'test',
       }),
     }),

@@ -5,7 +5,9 @@ import { validate as isUuid } from 'uuid';
 import { ALLOW_API_KEY, SKIP_ORG_KEY } from '../decorators/permissions.decorator';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { DomainError } from '../errors/domain.errors';
+import { AgencyAccessAuditor } from '../../modules/auth/agency-access-auditor.service';
 import { ApiKeyAuthService } from '../../modules/auth/api-key-auth.service';
+import { PlatformAdminGate } from '../../modules/auth/platform-admin-gate.service';
 import { PrincipalFailure, PrincipalService } from '../../modules/auth/principal.service';
 import { TokenService } from '../../modules/auth/token.service';
 
@@ -38,6 +40,8 @@ export class AuthGuard implements CanActivate {
     private readonly tokens: TokenService,
     private readonly principals: PrincipalService,
     private readonly apiKeys: ApiKeyAuthService,
+    private readonly adminGate: PlatformAdminGate,
+    private readonly agencyAuditor: AgencyAccessAuditor,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -78,11 +82,25 @@ export class AuthGuard implements CanActivate {
     const organizationId = this.resolveOrganizationId(request, skipOrg);
     const result = await this.principals.resolveUserPrincipal(payload.sub, organizationId, {
       tokenId: payload.jti,
+      sessionId: payload.sid,
       enforceMfa: !skipOrg,
     });
     if (!result.principal) {
       const failure = FAILURES[result.failure];
       throw new DomainError(failure.code, failure.message, failure.status);
+    }
+    // Reaching a tenant without membership through the platform administrator override needs the
+    // same step-up as the operator endpoints.
+    if (result.access === 'platform_admin' && !skipOrg) {
+      await this.adminGate.assert(result.principal, { ip: request.ip, sessionId: payload.sid });
+    }
+    if (result.access === 'agency' && result.agencyOrganizationId) {
+      await this.agencyAuditor.record(result.principal, result.agencyOrganizationId, {
+        method: request.method,
+        path: request.path,
+        ipAddress: request.ip,
+        userAgent: request.headers['user-agent'],
+      });
     }
     request.principal = result.principal;
     request.organizationId = organizationId;

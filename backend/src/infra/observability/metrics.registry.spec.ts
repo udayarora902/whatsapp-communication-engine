@@ -1,5 +1,5 @@
 import { CircuitBreaker } from '../http/circuit-breaker';
-import { routeTemplate } from './http-metrics.interceptor';
+import { routeTemplate } from './http-metrics.middleware';
 import { isMetricsRequestAuthorized } from './metrics-auth';
 import {
   counter,

@@ -30,6 +30,7 @@ export class CampaignAttributionListener {
         orderId,
         amount,
         currency: event.payload.currency,
+        orderAt: orderTime(event.occurredAt),
       });
       if (campaignId) {
         this.logger.log(`Order ${orderId} attributed to campaign ${campaignId}`);
@@ -40,4 +41,9 @@ export class CampaignAttributionListener {
       );
     }
   }
+}
+
+function orderTime(raw: string): Date {
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }

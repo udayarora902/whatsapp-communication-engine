@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConversationStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { USER_SUMMARY_SELECT, UserSummary } from './conversation-presenters';
+import { CsatReportsService } from './csat-reports.service';
 import { utcTimestamp } from '../messaging/sql-time';
 
 export interface InboxMetrics {
@@ -11,6 +12,13 @@ export interface InboxMetrics {
   resolutionBreached: number;
   medianFirstResponseSeconds: number | null;
   perAgentOpen: Array<{ user: UserSummary | null; userId: string; open: number }>;
+  csat: {
+    sent: number;
+    responded: number;
+    responseRate: number | null;
+    averageRating: number | null;
+    satisfactionRate: number | null;
+  };
   since: string;
 }
 
@@ -18,11 +26,14 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class InboxMetricsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly csat: CsatReportsService,
+  ) {}
 
   async snapshot(organizationId: string, now: Date = new Date()): Promise<InboxMetrics> {
     const since = new Date(now.getTime() - SEVEN_DAYS_MS);
-    const [statusRows, unassigned, breached, resolutionBreached, median, agentRows] =
+    const [statusRows, unassigned, breached, resolutionBreached, median, agentRows, csat] =
       await Promise.all([
         this.prisma.conversation.groupBy({
           by: ['status'],
@@ -59,6 +70,7 @@ export class InboxMetricsService {
           where: { organizationId, status: 'OPEN', assigneeId: { not: null } },
           _count: { _all: true },
         }),
+        this.csat.summary(organizationId, { from: since, to: now }),
       ]);
     const byStatus = Object.fromEntries(
       Object.values(ConversationStatus).map((s) => [s, 0]),
@@ -90,6 +102,13 @@ export class InboxMetricsService {
           open: r._count._all,
         }))
         .sort((a, b) => b.open - a.open),
+      csat: {
+        sent: csat.sent,
+        responded: csat.responded,
+        responseRate: csat.responseRate,
+        averageRating: csat.averageRating,
+        satisfactionRate: csat.satisfactionRate,
+      },
       since: since.toISOString(),
     };
   }

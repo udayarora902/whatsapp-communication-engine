@@ -8,12 +8,15 @@ import { defaultJobOptions } from '../../../infra/queue/job-options';
 import { QUEUES } from '../../../infra/queue/queue-names';
 import { MessagingService } from '../../messaging/messaging.service';
 import { BatchJobData, PAUSED_BATCH_RETRY_DELAY_MS, batchJobId } from '../campaigns.contracts';
-import { CampaignWithRefs } from '../campaigns.service';
 import { computeSendIntervalMs, sleep } from '../campaign-batching';
 import { SKIP_REASONS } from '../campaign-exclusions';
 import { CampaignMessageService } from '../campaign-message.service';
-import { RenderedVariables } from '../campaign-rendering';
+import { CampaignLinkTrackingService } from '../campaign-link-tracking.service';
 import { CampaignStatsService } from '../campaign-stats.service';
+import {
+  CampaignVariantContentService,
+  RecipientSendPlan,
+} from '../ab/campaign-variant-content.service';
 
 // How many sends happen between two status re-checks inside a long batch.
 const STATUS_CHECK_EVERY = 25;
@@ -29,6 +32,8 @@ export class CampaignBatchProcessor extends WorkerHost {
     private readonly messaging: MessagingService,
     private readonly messages: CampaignMessageService,
     private readonly stats: CampaignStatsService,
+    private readonly content: CampaignVariantContentService,
+    private readonly linkTracking: CampaignLinkTrackingService,
     @InjectQueue(QUEUES.CAMPAIGN_BATCH) private readonly queue: Queue,
   ) {
     super();
@@ -47,12 +52,13 @@ export class CampaignBatchProcessor extends WorkerHost {
     if (!(await this.gate(campaign.status, job.data))) {
       return;
     }
+    const context = await this.content.prepare(campaign);
     const recipients = await this.prisma.campaignRecipient.findMany({
-      where: { campaignId, batchNumber, status: 'PENDING' },
+      where: { campaignId, batchNumber, status: 'PENDING', ...context.recipientFilter },
       orderBy: { createdAt: 'asc' },
     });
+    const plans = await context.plan(recipients);
     const interval = computeSendIntervalMs(campaign.throttlePerSecond);
-    const mediaUrl = await this.messages.resolveMediaUrl(campaign);
     for (let index = 0; index < recipients.length; index += 1) {
       if (index > 0 && index % STATUS_CHECK_EVERY === 0) {
         const status = await this.currentStatus(campaignId);
@@ -62,7 +68,10 @@ export class CampaignBatchProcessor extends WorkerHost {
           return;
         }
       }
-      await this.sendOne(campaign, recipients[index], mediaUrl);
+      const plan = plans.get(recipients[index].id);
+      if (plan) {
+        await this.sendOne(plan, recipients[index]);
+      }
       if (index < recipients.length - 1) {
         await sleep(interval);
       }
@@ -106,7 +115,11 @@ export class CampaignBatchProcessor extends WorkerHost {
       {
         ...defaultJobOptions,
         delay,
-        jobId: batchJobId(data.campaignId, data.batchNumber, `${label}-${requeueCount}`),
+        jobId: batchJobId(
+          data.campaignId,
+          data.batchNumber,
+          `${data.phase ? `${data.phase}-` : ''}${label}-${requeueCount}`,
+        ),
       },
     );
     this.logger.log(
@@ -122,25 +135,31 @@ export class CampaignBatchProcessor extends WorkerHost {
     return row?.status;
   }
 
-  private async sendOne(
-    campaign: CampaignWithRefs,
-    recipient: CampaignRecipient,
-    mediaUrl: string | null,
-  ): Promise<void> {
-    const input = this.messages.buildSendInput(
-      campaign,
-      {
-        contactId: recipient.contactId,
-        phoneE164: recipient.phoneE164,
-        variables: (recipient.variables ?? {}) as RenderedVariables,
-      },
-      {
-        idempotencyKey: `campaign:${campaign.id}:${recipient.contactId}`,
-        senderType: ActorType.SYSTEM,
-        mediaUrl,
-      },
-    );
+  private async sendOne(plan: RecipientSendPlan, recipient: CampaignRecipient): Promise<void> {
+    const { campaign } = plan;
     try {
+      // Building the input can reject (for example a missing template), which is final per recipient.
+      const built = this.messages.buildSendInput(
+        campaign,
+        {
+          contactId: recipient.contactId,
+          phoneE164: recipient.phoneE164,
+          variables: plan.variables,
+        },
+        {
+          idempotencyKey: `campaign:${campaign.id}:${recipient.contactId}`,
+          senderType: ActorType.SYSTEM,
+          mediaUrl: plan.mediaUrl,
+        },
+      );
+      const input = campaign.trackLinks
+        ? await this.linkTracking.apply(built, {
+            organizationId: campaign.organizationId,
+            campaignId: campaign.id,
+            contactId: recipient.contactId,
+            variantKey: plan.variantKey ?? undefined,
+          })
+        : built;
       const message = await this.messaging.enqueue(input);
       await this.prisma.campaignRecipient.updateMany({
         where: { id: recipient.id, status: 'PENDING' },

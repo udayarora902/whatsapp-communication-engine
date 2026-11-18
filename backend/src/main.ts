@@ -28,6 +28,8 @@ async function bootstrap(): Promise<void> {
   const logger = app.get(Logger);
   app.useLogger(logger);
   app.set('trust proxy', 1);
+  // SAML responses from identity providers arrive as large form posts; JSON keeps the default cap.
+  app.useBodyParser('urlencoded', { limit: '1mb', extended: true });
   app.disable('x-powered-by');
   app.use(helmet());
   app.enableCors({

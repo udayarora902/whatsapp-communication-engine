@@ -12,6 +12,7 @@ import {
   RuleOperator,
   SegmentRules,
 } from './segment-rule.types';
+import { validateEngagementValue } from './segment-engagement';
 
 export type RuleValidation = { ok: true; rules: SegmentRules } | { ok: false; errors: string[] };
 
@@ -133,6 +134,10 @@ function validateValue(
   errors: string[],
 ): void {
   const { operator, value } = condition;
+  if (kind === 'engagement') {
+    validateEngagementValue(value, path, errors);
+    return;
+  }
   if (UNARY_OPERATORS.includes(operator)) {
     if (value !== undefined && value !== null) {
       errors.push(`${path}.value must be omitted for ${operator}`);

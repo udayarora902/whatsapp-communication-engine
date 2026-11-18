@@ -6,9 +6,17 @@ import {
   headerValue,
   NormalizedContact,
   NormalizedIntegrationEvent,
-  NormalizedOrderItem,
   WebhookHeaders,
 } from '../connector.interface';
+import {
+  fulfillmentMilestoneEvent,
+  fulfillmentTopicEvent,
+  orderTopicEvent,
+  refundTopicEvent,
+  shopifyItems,
+} from './shopify-order.parser';
+
+export { detectCod, shopifyItems } from './shopify-order.parser';
 
 export const SHOPIFY_TOPIC_HEADER = 'x-shopify-topic';
 export const SHOPIFY_WEBHOOK_ID_HEADER = 'x-shopify-webhook-id';
@@ -29,45 +37,6 @@ export function shopifyContact(payload: Record<string, unknown>): NormalizedCont
     firstName: asString(customer.first_name) ?? asString(shipping.first_name),
     lastName: asString(customer.last_name) ?? asString(shipping.last_name),
     externalId: asString(customer.id),
-  };
-}
-
-export function shopifyItems(value: unknown): NormalizedOrderItem[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.map((item) => {
-    const record = asRecord(item);
-    return {
-      name: asString(record.title) ?? asString(record.name) ?? 'Item',
-      quantity: asNumber(record.quantity) || 1,
-      price: asNumber(record.price),
-    };
-  });
-}
-
-function orderEvent(
-  eventType: 'order.created' | 'order.delivered',
-  payload: Record<string, unknown>,
-  externalEventId: string,
-): NormalizedIntegrationEvent {
-  return {
-    externalEventId,
-    eventType,
-    occurredAt: asDate(payload.updated_at ?? payload.created_at),
-    contact: shopifyContact(payload),
-    order: {
-      id: asString(payload.id) ?? externalEventId,
-      number: asString(payload.name) ?? asString(payload.order_number),
-      amount: asNumber(payload.total_price),
-      currency: asString(payload.currency) ?? 'USD',
-      items: shopifyItems(payload.line_items),
-      status: asString(payload.fulfillment_status) ?? asString(payload.financial_status),
-    },
-    raw: {
-      topic: eventType === 'order.created' ? 'orders/create' : 'orders/fulfilled',
-      ...payload,
-    },
   };
 }
 
@@ -111,9 +80,20 @@ export function parseShopifyWebhook(
     webhookId ?? `${topic}:${asString(body.id) ?? asString(body.token) ?? ''}`;
   switch (topic) {
     case 'orders/create':
-      return [orderEvent('order.created', body, externalEventId)];
+      return [orderTopicEvent('order.created', topic, body, externalEventId, shopifyContact(body))];
+    case 'orders/cancelled':
+      return [
+        orderTopicEvent('order.cancelled', topic, body, externalEventId, shopifyContact(body)),
+      ];
     case 'orders/fulfilled':
-      return [orderEvent('order.delivered', body, externalEventId)];
+      return [orderTopicEvent('order.shipped', topic, body, externalEventId, shopifyContact(body))];
+    case 'fulfillments/create':
+    case 'fulfillments/update':
+      return fulfillmentTopicEvent(topic, body, externalEventId);
+    case 'fulfillment_events/create':
+      return fulfillmentMilestoneEvent(topic, body, externalEventId);
+    case 'refunds/create':
+      return refundTopicEvent(topic, body, externalEventId);
     case 'checkouts/create':
     case 'checkouts/update':
       return [checkoutEvent(topic, body, externalEventId)];
@@ -131,6 +111,17 @@ export function parseShopifyWebhook(
             externalId: asString(body.id),
           },
           raw: { topic, ...body },
+        },
+      ];
+    case 'products/update':
+    case 'products/delete':
+      return [
+        {
+          externalEventId,
+          eventType: 'custom',
+          occurredAt: asDate(body.updated_at),
+          contact: {},
+          raw: { topic, productId: asString(body.id) ?? asString(body.admin_graphql_api_id) },
         },
       ];
     case 'app/uninstalled':

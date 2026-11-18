@@ -40,6 +40,7 @@ model LinkClick {
   @@index([organizationId, clickedAt])
   @@index([linkId, clickedAt])
   @@index([campaignId, clickedAt])
+  @@index([organizationId, contactId, clickedAt])
   @@map("link_clicks")
 }
 

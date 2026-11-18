@@ -11,6 +11,9 @@ export const META_CAPABILITIES: ProviderCapabilities = {
   templateManagement: true,
   webhooks: true,
   maxMediaBytes: 16 * 1024 * 1024,
+  contacts: true,
+  commerce: true,
+  flows: true,
 };
 
 // Meta signs the exact raw bytes with the app secret. Comparison is constant time so the

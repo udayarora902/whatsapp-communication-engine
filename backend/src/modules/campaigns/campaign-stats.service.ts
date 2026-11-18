@@ -8,11 +8,13 @@ import {
   CampaignStats,
   REPLY_ATTRIBUTION_WINDOW_MS,
   REVENUE_ATTRIBUTION_WINDOW_MS,
-  RecipientStatusCounts,
 } from './campaigns.contracts';
+import { readAbConfig } from './ab/campaign-ab.types';
+import { computeVariantMetrics } from './ab/campaign-ab-winner';
 import { CampaignsService } from './campaigns.service';
 import { CampaignLifecycleService } from './campaign-lifecycle.service';
-import { computeStats, readStats, statusesBelow } from './campaign-stats';
+import { computeStats, counterFields, readStats, statusesBelow } from './campaign-stats';
+import { CampaignStatsQueries } from './campaign-stats.queries';
 
 // Recipients in these statuses were handed to the provider, which is what "received" means for
 // attribution. QUEUED is included because MOCK channels never report provider statuses.
@@ -43,34 +45,31 @@ export class CampaignStatsService {
     private readonly notifications: NotificationsService,
     private readonly campaigns: CampaignsService,
     private readonly lifecycle: CampaignLifecycleService,
+    private readonly queries: CampaignStatsQueries,
   ) {}
 
-  // Counters come from a groupBy over campaign_recipients and are merged into the stats JSON with
-  // a jsonb concatenation so concurrent attribution increments from listeners are never lost.
+  // Counters come from grouped queries over campaign_recipients and are merged into the stats JSON
+  // with a jsonb concatenation so concurrent attribution increments from listeners are never lost.
   async recompute(campaignId: string): Promise<CampaignStats> {
-    const [groups, campaign] = await Promise.all([
-      this.prisma.campaignRecipient.groupBy({
-        by: ['status'],
-        where: { campaignId },
-        _count: { _all: true },
-      }),
-      this.prisma.campaign.findUnique({ where: { id: campaignId }, select: { stats: true } }),
-    ]);
-    const counts: RecipientStatusCounts = {};
-    for (const group of groups) {
-      counts[group.status] = group._count._all;
+    const campaign = await this.prisma.campaign.findUnique({
+      where: { id: campaignId },
+      select: { stats: true, organizationId: true, abTest: true },
+    });
+    if (!campaign) {
+      return computeStats({});
     }
-    const stats = computeStats(counts, readStats(campaign?.stats));
-    const {
-      attributedRevenue,
-      attributedOrders,
-      attributedOrderIds,
-      attributionCurrency,
-      ...counters
-    } = stats;
+    const breakdown = await this.queries.load(campaign.organizationId, campaignId);
+    const isAb = readAbConfig(campaign.abTest) !== null;
+    const stats = computeStats(breakdown.counts, readStats(campaign.stats), new Date(), {
+      engagement: breakdown.engagement,
+      variants: isAb
+        ? Object.fromEntries(breakdown.variants.map((v) => [v.key, computeVariantMetrics(v)]))
+        : undefined,
+      holdoutPending: isAb ? breakdown.holdoutPending : undefined,
+    });
     await this.prisma.$executeRaw`
-      UPDATE campaigns SET stats = COALESCE(stats, '{}'::jsonb) || ${JSON.stringify(counters)}::jsonb
-      WHERE id = ${campaignId}::uuid`;
+      UPDATE campaigns SET stats = COALESCE(stats, '{}'::jsonb) || ${JSON.stringify(counterFields(stats))}::jsonb
+      WHERE id = ${campaignId}::uuid AND "organizationId" = ${campaign.organizationId}::uuid`;
     return stats;
   }
 
@@ -197,17 +196,29 @@ export class CampaignStatsService {
     });
   }
 
-  // Revenue attribution uses last touch: the order is credited to the most recent campaign that
-  // reached the contact within 7 days. Order ids are kept in the stats JSON so a replayed event
-  // never counts twice. The update is a single atomic jsonb merge.
+  // Reply based revenue attribution uses last touch: the order is credited to the most recent
+  // campaign that reached the contact within 7 days, unless a tracked click claims it first.
+  // Order ids are kept in the stats JSON so a replayed event never counts twice. The update is a
+  // single atomic jsonb merge.
   async attributeOrder(
     organizationId: string,
-    order: { contactId: string; orderId: string; amount: number; currency?: string },
+    order: {
+      contactId: string;
+      orderId: string;
+      amount: number;
+      currency?: string;
+      orderAt?: Date;
+    },
   ): Promise<string | null> {
     if (!Number.isFinite(order.amount)) {
       return null;
     }
-    const cutoff = new Date(Date.now() - REVENUE_ATTRIBUTION_WINDOW_MS);
+    const orderAt = order.orderAt ?? new Date();
+    if (await this.queries.hasAttributableClick(organizationId, order.contactId, orderAt)) {
+      this.logger.debug(`Order ${order.orderId} left to click attribution`);
+      return null;
+    }
+    const cutoff = new Date(orderAt.getTime() - REVENUE_ATTRIBUTION_WINDOW_MS);
     const recipient = await this.findRecentRecipient(organizationId, order.contactId, cutoff);
     if (!recipient) {
       return null;

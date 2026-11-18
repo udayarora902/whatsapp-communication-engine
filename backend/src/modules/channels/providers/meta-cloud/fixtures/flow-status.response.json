@@ -1,0 +1,18 @@
+{
+  "id": "1243586047183652",
+  "name": "lead_capture",
+  "categories": ["LEAD_GENERATION"],
+  "status": "DRAFT",
+  "validation_errors": [
+    {
+      "error": "INVALID_PROPERTY_VALUE",
+      "error_type": "FLOW_JSON_ERROR",
+      "message": "Invalid value found for property 'type'.",
+      "line_start": 10,
+      "line_end": 10,
+      "column_start": 21,
+      "column_end": 34
+    }
+  ],
+  "json_version": "6.0"
+}

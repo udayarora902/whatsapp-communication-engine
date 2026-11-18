@@ -1,5 +1,6 @@
 import { OptInStatus, Prisma } from '@prisma/client';
 import { validate as isUuid } from 'uuid';
+import { compileEngagement, compileLastClicked } from './segment-engagement';
 import { FIELD_KINDS, RuleCondition, RuleGroup, SegmentRules } from './segment-rule.types';
 
 export interface CompileContext {
@@ -64,6 +65,10 @@ export function compileCondition(
       return compileTagFilter(condition, context.organizationId);
     case 'attribute':
       return compileAttributeFilter(condition);
+    case 'engagement':
+      return compileEngagement(condition, context.organizationId, context.now ?? new Date());
+    case 'click':
+      return compileLastClicked(condition, context.organizationId, context.now ?? new Date());
     default:
       return {};
   }

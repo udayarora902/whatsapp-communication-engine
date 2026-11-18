@@ -1,31 +1,14 @@
-import { MessageStatus, MessageType, TemplateStatus } from '@prisma/client';
+import { MessageStatus, TemplateStatus } from '@prisma/client';
 import {
   NormalizedAccountUpdate,
-  NormalizedInboundMessage,
   NormalizedStatusUpdate,
   NormalizedTemplateStatusUpdate,
   ParsedWebhook,
   ParsedWebhookEntry,
 } from '../provider.interface';
+import { asArray, asObject, epochSeconds, parseInboundMessage, str } from './meta-inbound.parser';
 
-type Json = Record<string, unknown>;
-
-const MEDIA_TYPES = new Set(['image', 'video', 'audio', 'document', 'sticker']);
-
-const TYPE_MAP: Record<string, MessageType> = {
-  text: MessageType.TEXT,
-  image: MessageType.IMAGE,
-  video: MessageType.VIDEO,
-  audio: MessageType.AUDIO,
-  document: MessageType.DOCUMENT,
-  sticker: MessageType.STICKER,
-  location: MessageType.LOCATION,
-  contacts: MessageType.CONTACTS,
-  interactive: MessageType.INTERACTIVE,
-  button: MessageType.INTERACTIVE,
-  reaction: MessageType.REACTION,
-  system: MessageType.SYSTEM,
-};
+export { parseInboundMessage } from './meta-inbound.parser';
 
 const STATUS_MAP: Record<string, MessageStatus> = {
   sent: MessageStatus.SENT,
@@ -46,97 +29,6 @@ const TEMPLATE_STATUS_MAP: Record<string, TemplateStatus> = {
   FLAGGED: TemplateStatus.PAUSED,
   REINSTATED: TemplateStatus.APPROVED,
 };
-
-function asObject(value: unknown): Json {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {};
-}
-
-function asArray(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : [];
-}
-
-function str(value: unknown): string | undefined {
-  return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
-function epochSeconds(value: unknown): Date {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? new Date(n * 1000) : new Date();
-}
-
-function extractText(type: string, message: Json): string | undefined {
-  if (type === 'text') {
-    return str(asObject(message.text).body);
-  }
-  if (MEDIA_TYPES.has(type)) {
-    return str(asObject(message[type]).caption);
-  }
-  if (type === 'interactive') {
-    const interactive = asObject(message.interactive);
-    const reply = asObject(interactive.button_reply ?? interactive.list_reply);
-    return str(reply.title) ?? str(reply.id);
-  }
-  if (type === 'button') {
-    return str(asObject(message.button).text) ?? str(asObject(message.button).payload);
-  }
-  if (type === 'reaction') {
-    return str(asObject(message.reaction).emoji);
-  }
-  if (type === 'location') {
-    const location = asObject(message.location);
-    return str(location.name) ?? str(location.address);
-  }
-  return undefined;
-}
-
-export function parseInboundMessage(
-  raw: unknown,
-  profiles: Map<string, string>,
-): NormalizedInboundMessage | null {
-  const message = asObject(raw);
-  const id = str(message.id);
-  const from = str(message.from);
-  if (!id || !from) {
-    return null;
-  }
-  const type = str(message.type) ?? 'unknown';
-  const normalized: NormalizedInboundMessage = {
-    providerMessageId: id,
-    from,
-    profileName: profiles.get(from),
-    timestamp: epochSeconds(message.timestamp),
-    type: TYPE_MAP[type] ?? MessageType.UNKNOWN,
-    text: extractText(type, message),
-    contextProviderMessageId: str(asObject(message.context).id),
-    raw: message,
-  };
-  if (MEDIA_TYPES.has(type)) {
-    const media = asObject(message[type]);
-    const mediaId = str(media.id);
-    if (mediaId) {
-      normalized.media = {
-        providerMediaId: mediaId,
-        mimeType: str(media.mime_type),
-        sha256: str(media.sha256),
-        caption: str(media.caption),
-        filename: str(media.filename),
-      };
-    }
-  }
-  if (type === 'location') {
-    const location = asObject(message.location);
-    normalized.location = {
-      latitude: Number(location.latitude),
-      longitude: Number(location.longitude),
-      name: str(location.name),
-      address: str(location.address),
-    };
-  }
-  if (type === 'interactive' || type === 'button') {
-    normalized.interactive = asObject(message.interactive ?? message.button);
-  }
-  return normalized;
-}
 
 export function parseStatusUpdate(raw: unknown): NormalizedStatusUpdate | null {
   const status = asObject(raw);

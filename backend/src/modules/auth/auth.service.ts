@@ -14,6 +14,7 @@ import { GoogleAuthDto, LoginDto, MfaLoginDto, RegisterDto } from './dto/auth.dt
 import { GoogleAuthService } from './google-auth.service';
 import { LoginProtectionService, RequestMeta } from './login-protection.service';
 import { MfaService } from './mfa/mfa.service';
+import { SsoPolicyService } from './sso-policy.service';
 import { TokenPair, TokenService } from './token.service';
 import { TOKEN_TTL_MS, VerificationTokensService } from './verification-tokens.service';
 
@@ -21,7 +22,8 @@ export type ClientMeta = RequestMeta;
 
 const MAX_CHALLENGE_ATTEMPTS = 5;
 
-type LoginMethod = 'password' | 'google' | 'mfa_totp' | 'mfa_recovery';
+export type LoginMethod =
+  'password' | 'google' | 'mfa_totp' | 'mfa_recovery' | 'sso_oidc' | 'sso_saml';
 
 @Injectable()
 export class AuthService {
@@ -40,6 +42,7 @@ export class AuthService {
     private readonly account: AccountService,
     private readonly mfa: MfaService,
     private readonly redis: RedisService,
+    private readonly ssoPolicy: SsoPolicyService,
     config: ConfigService,
   ) {
     this.exposeDevTokens = config.get<boolean>('security.exposeDevTokens') === true;
@@ -54,6 +57,7 @@ export class AuthService {
         HttpStatus.CONFLICT,
       );
     }
+    await this.ssoPolicy.assertNonSsoLoginAllowed(dto.email, null, 'register', meta);
     const user = await this.users.create({
       email: dto.email,
       fullName: dto.fullName,
@@ -82,6 +86,7 @@ export class AuthService {
 
   async login(dto: LoginDto, meta: ClientMeta) {
     const user = await this.protection.verifyPasswordLogin(dto.email, dto.password, meta);
+    await this.ssoPolicy.assertNonSsoLoginAllowed(user.email, user, 'password', meta);
     if (user.mfaEnabledAt) {
       return this.startMfaChallenge(user, meta, 'password');
     }
@@ -122,6 +127,7 @@ export class AuthService {
     let user = await this.prisma.user.findFirst({
       where: { OR: [{ googleId: identity.googleId }, { email: identity.email }], deletedAt: null },
     });
+    await this.ssoPolicy.assertNonSsoLoginAllowed(identity.email, user, 'google', meta);
     if (!user) {
       user = await this.users.create({
         email: identity.email,
@@ -146,6 +152,18 @@ export class AuthService {
       return this.startMfaChallenge(user, meta, 'google');
     }
     return this.completeLogin(user, meta, 'google');
+  }
+
+  // Final step of an SSO login after the identity was verified and provisioned. The app's own TOTP
+  // challenge is skipped when the connection trusts the identity provider's MFA.
+  async completeSsoLogin(user: User, meta: ClientMeta, method: LoginMethod, skipAppMfa: boolean) {
+    if (!user.isActive) {
+      throw new AccountDisabledError();
+    }
+    if (user.mfaEnabledAt && !skipAppMfa) {
+      return this.startMfaChallenge(user, meta, method);
+    }
+    return this.completeLogin(user, meta, method);
   }
 
   refresh(refreshToken: string, meta: ClientMeta): Promise<TokenPair> {

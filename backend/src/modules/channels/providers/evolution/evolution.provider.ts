@@ -35,6 +35,9 @@ export const EVOLUTION_CAPABILITIES: ProviderCapabilities = {
   templateManagement: false,
   webhooks: true,
   maxMediaBytes: 16 * 1024 * 1024,
+  contacts: false,
+  commerce: false,
+  flows: false,
   unofficial: true,
 };
 

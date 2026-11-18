@@ -1,9 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ProviderKind } from '@prisma/client';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { DomainError, ProviderDomainError } from '../../common/errors/domain.errors';
+import { EncryptionService } from '../../infra/crypto/encryption.service';
 import { PrismaService } from '../../infra/prisma/prisma.service';
+import { RedisService } from '../../infra/redis/redis.service';
 import { ChannelCredentialsService } from './channel-credentials.service';
 import { ChannelsService, ChannelView } from './channels.service';
 import { EmbeddedSignupDto } from './dto/channel-onboarding.dto';
@@ -12,6 +14,13 @@ import { ProviderError } from './providers/provider.errors';
 import { ProviderPhoneNumber } from './providers/provider.interface';
 
 export const META_REGISTRATION_PIN_KIND = 'registration_pin';
+// Meta error codes returned by /register for numbers protected by two step verification.
+const TWO_STEP_PIN_MISMATCH = 133005;
+const TWO_STEP_PIN_THROTTLED = new Set([133008, 133009]);
+// The signup code is single use, so the exchanged token is kept (encrypted) long enough for the
+// client to retry with the PIN without restarting Embedded Signup.
+const SIGNUP_TOKEN_TTL_SECONDS = 600;
+
 export const REQUIRED_SIGNUP_SCOPES = [
   'whatsapp_business_management',
   'whatsapp_business_messaging',
@@ -43,6 +52,8 @@ export class EmbeddedSignupService {
     private readonly credentials: ChannelCredentialsService,
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly redis: RedisService,
+    private readonly encryption: EncryptionService,
   ) {}
 
   getConfig(): EmbeddedSignupConfig {
@@ -73,7 +84,7 @@ export class EmbeddedSignupService {
   }
 
   private async run(organizationId: string, dto: EmbeddedSignupDto): Promise<EmbeddedSignupResult> {
-    const token = await this.api.exchangeCode(dto.code);
+    const token = await this.businessToken(organizationId, dto.code);
     const info = await this.api.debugToken(token);
     if (!info.isValid) {
       throw signupError('META_TOKEN_INVALID', 'Meta reports the business token as invalid');
@@ -102,8 +113,8 @@ export class EmbeddedSignupService {
       ProviderKind.META_CLOUD,
       phone.phoneNumberId,
     );
-    const pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
-    await this.api.registerPhoneNumber(phone.phoneNumberId, token, pin);
+    const pin = dto.pin ?? String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.register(phone.phoneNumberId, wabaId, token, pin, dto.pin !== undefined);
     const webhookSubscribed = await this.api.subscribeApp(wabaId, token);
     const created = await this.channels.createMetaCloud(organizationId, {
       name: dto.name ?? phone.verifiedName ?? phone.displayPhoneNumber,
@@ -133,12 +144,75 @@ export class EmbeddedSignupService {
         status: phone.status,
       },
     });
+    await this.redis.del(this.tokenKey(organizationId, dto.code));
     return {
       channel: await this.channels.get(organizationId, created.id),
       wabaId,
       phoneNumberId: phone.phoneNumberId,
       webhookSubscribed,
     };
+  }
+
+  private tokenKey(organizationId: string, code: string): string {
+    const digest = createHash('sha256').update(code).digest('hex').slice(0, 32);
+    return this.redis.key('signup-token', organizationId, digest);
+  }
+
+  private async businessToken(organizationId: string, code: string): Promise<string> {
+    const key = this.tokenKey(organizationId, code);
+    const cached = await this.redis.client.get(key);
+    if (cached) {
+      return this.encryption.decrypt(cached);
+    }
+    const token = await this.api.exchangeCode(code);
+    await this.redis.client.set(
+      key,
+      this.encryption.encrypt(token).ciphertext,
+      'EX',
+      SIGNUP_TOKEN_TTL_SECONDS,
+    );
+    return token;
+  }
+
+  // Numbers that already have two step verification reject a random PIN. The client is asked for
+  // the existing PIN with a 409 and retries with the same code while the token is cached.
+  private async register(
+    phoneNumberId: string,
+    wabaId: string,
+    token: string,
+    pin: string,
+    pinSupplied: boolean,
+  ): Promise<void> {
+    try {
+      await this.api.registerPhoneNumber(phoneNumberId, token, pin);
+    } catch (error) {
+      const code = error instanceof ProviderError ? Number(error.providerCode) : undefined;
+      const details = { phoneNumberId, wabaId, retryWindowSeconds: SIGNUP_TOKEN_TTL_SECONDS };
+      if (code === TWO_STEP_PIN_MISMATCH) {
+        throw pinSupplied
+          ? new DomainError(
+              'TWO_STEP_PIN_INVALID',
+              'The two step verification PIN is incorrect',
+              HttpStatus.CONFLICT,
+              details,
+            )
+          : new DomainError(
+              'TWO_STEP_PIN_REQUIRED',
+              'This number has two step verification; retry with its six digit pin',
+              HttpStatus.CONFLICT,
+              details,
+            );
+      }
+      if (code !== undefined && TWO_STEP_PIN_THROTTLED.has(code)) {
+        throw new DomainError(
+          'TWO_STEP_PIN_RATE_LIMITED',
+          'Too many PIN attempts; wait before retrying',
+          HttpStatus.TOO_MANY_REQUESTS,
+          details,
+        );
+      }
+      throw error;
+    }
   }
 }
 

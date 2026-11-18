@@ -104,8 +104,13 @@ export class IntegrationCommerceService {
     at: Date,
   ): Promise<void> {
     await this.prisma.runInTransaction(async (tx) => {
+      // A second delivery of the same order (another webhook id, a replay) must not count twice.
       await tx.contact.updateMany({
-        where: { id: contactId, organizationId },
+        where: {
+          id: contactId,
+          organizationId,
+          OR: [{ lastOrderId: null }, { lastOrderId: { not: orderId } }],
+        },
         data: {
           orderCount: { increment: 1 },
           lifetimeValue: { increment: Number.isFinite(amount) ? amount : 0 },

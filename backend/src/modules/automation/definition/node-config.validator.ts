@@ -1,6 +1,15 @@
 import { validate as isUuid } from 'uuid';
 import { validateConditionGroup } from '../expressions/condition-evaluator';
+import {
+  validateRazorpayPaymentLink,
+  validateShopifyAddNote,
+  validateShopifyCancelOrder,
+  validateShopifyCreateDiscount,
+  validateShopifyTagOrder,
+  validateWaitForReply,
+} from './commerce-node.validator';
 import { validateGoogleSheetsAppend } from './google-sheets-node.validator';
+import { validateSendMessage } from './send-message.validator';
 import { isValidPath } from '../expressions/path-resolver';
 import { parseCronExpression } from '../triggers/cron-matcher';
 import {
@@ -100,33 +109,6 @@ function validateWait(config: Config, errors: string[]): void {
     ) {
       errors.push('untilEvent.timeoutSeconds must be a positive integer');
     }
-  }
-}
-
-function validateSendMessage(config: Config, errors: string[]): void {
-  if (!isNonEmptyString(config.channelId) || !isUuid(config.channelId)) {
-    errors.push('channelId must be a UUID');
-  }
-  if (config.type === 'TEXT') {
-    if (!isNonEmptyString(config.text, 4096)) {
-      errors.push('text is required for TEXT messages and may not exceed 4096 characters');
-    }
-  } else if (config.type === 'TEMPLATE') {
-    const template = config.template as Config;
-    if (
-      !isPlainObject(template) ||
-      !isNonEmptyString(template.name, 512) ||
-      !isNonEmptyString(template.language, 16)
-    ) {
-      errors.push('template.name and template.language are required for TEMPLATE messages');
-    } else if (template.variables !== undefined) {
-      const vars = template.variables;
-      if (!Array.isArray(vars) || vars.some((v) => typeof v !== 'string')) {
-        errors.push('template.variables must be an array of strings');
-      }
-    }
-  } else {
-    errors.push('type must be TEXT or TEMPLATE');
   }
 }
 
@@ -237,6 +219,12 @@ const VALIDATORS: Record<NodeType, (config: Config, errors: string[]) => void> =
     }
   },
   google_sheets_append: validateGoogleSheetsAppend,
+  wait_for_reply: validateWaitForReply,
+  shopify_tag_order: validateShopifyTagOrder,
+  shopify_cancel_order: validateShopifyCancelOrder,
+  shopify_add_note: validateShopifyAddNote,
+  shopify_create_discount: validateShopifyCreateDiscount,
+  razorpay_payment_link: validateRazorpayPaymentLink,
   end: () => undefined,
 };
 

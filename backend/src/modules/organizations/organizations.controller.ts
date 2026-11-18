@@ -90,7 +90,9 @@ export class OrganizationsController {
     const before = touchesSecurity
       ? await this.organizations.readSecuritySettings(organizationId)
       : null;
-    const updated = await this.organizations.update(organizationId, dto);
+    const updated = await this.organizations.update(organizationId, dto, {
+      isPlatformAdmin: principal.isPlatformAdmin,
+    });
     await this.audit.recordFor(principal, {
       action: 'organization.updated',
       resourceType: 'organization',

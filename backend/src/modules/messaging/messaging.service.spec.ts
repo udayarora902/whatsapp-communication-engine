@@ -34,7 +34,8 @@ function build(
     isSuppressed: jest.fn().mockResolvedValue(overrides.suppressed ?? false),
   };
   const conversations = { findOrOpen: jest.fn().mockResolvedValue(conversation) };
-  const templates = { findByName: jest.fn() };
+  const templates = { prepare: jest.fn().mockResolvedValue(undefined) };
+  const rich = { prepare: jest.fn() };
   const storage = { assertTenantKey: jest.fn() };
   const queue = { add: jest.fn().mockResolvedValue({}) };
   const usage = { assertWithinLimit: jest.fn().mockResolvedValue(undefined) };
@@ -44,11 +45,12 @@ function build(
     contacts as never,
     conversations as never,
     templates as never,
+    rich as never,
     storage as never,
     usage as never,
     queue as never,
   );
-  return { service, prisma, contacts, conversations, queue, usage };
+  return { service, prisma, contacts, conversations, queue, usage, rich, channels };
 }
 
 const base = { organizationId: 'org-1', channelId: 'chan-1', type: 'TEXT' as const, text: 'hi' };

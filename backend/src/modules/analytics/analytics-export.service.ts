@@ -19,6 +19,14 @@ export const CAMPAIGN_CSV_HEADERS = [
   'failed',
   'replyRate',
   'attributedRevenue',
+  'totalClicks',
+  'uniqueClicks',
+  'clickThroughRate',
+  'conversions',
+  'conversionRate',
+  'attributedRevenueMinor',
+  'attributionSource',
+  'revenuePerMessage',
 ];
 export const AGENT_CSV_HEADERS = [
   'userId',

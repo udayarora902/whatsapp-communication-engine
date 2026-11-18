@@ -1,6 +1,5 @@
-import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
-import { Request, Response } from 'express';
-import { Observable } from 'rxjs';
+import { Injectable, NestMiddleware } from '@nestjs/common';
+import { NextFunction, Request, Response } from 'express';
 import { httpRequestHistogram } from './metrics.registry';
 
 // Route templates (not raw urls) keep label cardinality bounded.
@@ -12,17 +11,12 @@ export function routeTemplate(req: Pick<Request, 'baseUrl' | 'route'>): string {
   return `${req.baseUrl ?? ''}${path}` || '/';
 }
 
-// Duration is recorded on the response finish event so the status reflects what the exception
-// filter actually sent, including errors thrown by handlers and later interceptors.
+// A middleware rather than an interceptor, because interceptors run after guards and would miss
+// requests rejected by authentication, authorization or throttling. The route template is read
+// on finish, when Express has resolved req.route.
 @Injectable()
-export class HttpMetricsInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    if (context.getType() !== 'http') {
-      return next.handle();
-    }
-    const http = context.switchToHttp();
-    const req = http.getRequest<Request>();
-    const res = http.getResponse<Response>();
+export class HttpMetricsMiddleware implements NestMiddleware {
+  use(req: Request, res: Response, next: NextFunction): void {
     const startedAt = process.hrtime.bigint();
     res.once('finish', () => {
       const route = routeTemplate(req);
@@ -35,6 +29,6 @@ export class HttpMetricsInterceptor implements NestInterceptor {
         seconds,
       );
     });
-    return next.handle();
+    next();
   }
 }

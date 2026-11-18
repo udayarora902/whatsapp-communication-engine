@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsInt, IsObject, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 // Simplified inbound payload for the mock webhook. It is expanded into a Meta shaped body by the
 // MockProvider so the processor exercises the real parser.
@@ -15,10 +15,26 @@ export class MockInboundMessageDto {
   @MaxLength(4096)
   text?: string;
 
-  @ApiPropertyOptional({ enum: ['text', 'image', 'location'], default: 'text' })
+  @ApiPropertyOptional({ enum: ['text', 'image', 'location', 'interactive'], default: 'text' })
   @IsOptional()
-  @IsIn(['text', 'image', 'location'])
-  type?: 'text' | 'image' | 'location';
+  @IsIn(['text', 'image', 'location', 'interactive'])
+  type?: 'text' | 'image' | 'location' | 'interactive';
+
+  @ApiPropertyOptional({ description: 'Raw Meta interactive object for type interactive' })
+  @IsOptional()
+  @IsObject()
+  interactive?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ description: 'Raw Meta referral object (Click to WhatsApp ads)' })
+  @IsOptional()
+  @IsObject()
+  referral?: Record<string, unknown>;
+
+  @ApiPropertyOptional({ description: 'Provider id of the message being replied to' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  contextProviderMessageId?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

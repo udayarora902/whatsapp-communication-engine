@@ -1,6 +1,6 @@
-import { Global, Module, OnModuleInit } from '@nestjs/common';
+import { Global, MiddlewareConsumer, Module, NestModule, OnModuleInit } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
-import { HttpMetricsInterceptor } from './http-metrics.interceptor';
+import { HttpMetricsMiddleware } from './http-metrics.middleware';
 import { MetricsController } from './metrics.controller';
 import { ensureDefaultMetrics } from './metrics.registry';
 import { MetricsService } from './metrics.service';
@@ -17,12 +17,15 @@ import { RequestTimeoutInterceptor } from './request-timeout.interceptor';
     MetricsService,
     QueueInspector,
     QueueMetricsCollector,
-    { provide: APP_INTERCEPTOR, useClass: HttpMetricsInterceptor },
     { provide: APP_INTERCEPTOR, useClass: RequestTimeoutInterceptor },
   ],
   exports: [MetricsService, QueueInspector],
 })
-export class ObservabilityModule implements OnModuleInit {
+export class ObservabilityModule implements OnModuleInit, NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(HttpMetricsMiddleware).forRoutes('*');
+  }
+
   onModuleInit(): void {
     ensureDefaultMetrics();
   }

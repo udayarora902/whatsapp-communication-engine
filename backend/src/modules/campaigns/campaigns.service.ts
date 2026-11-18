@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { Campaign, CampaignStatus, Channel, MessageTemplate, Prisma } from '@prisma/client';
 import { paginate } from '../../common/dto/pagination.dto';
-import { NotFoundDomainError, ValidationDomainError } from '../../common/errors/domain.errors';
+import { NotFoundDomainError } from '../../common/errors/domain.errors';
 import { AuthPrincipal } from '../../common/types/auth-principal';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { CampaignAbConfigService, PreparedAbTest } from './ab/campaign-ab-config.service';
 import { CampaignAudience } from './campaigns.contracts';
+import { CampaignRefsService } from './campaign-refs.service';
 import { assertDeletable, assertEditable } from './campaign-state-machine';
 import { computeStats, readStats } from './campaign-stats';
 import { ListCampaignsQueryDto, ListRecipientsQueryDto } from './dto/campaign-query.dto';
@@ -18,46 +20,78 @@ const CHANNEL_SUMMARY = { select: { id: true, name: true, provider: true, status
 const TEMPLATE_SUMMARY = {
   select: { id: true, name: true, language: true, status: true, category: true },
 } as const;
+const REFS_INCLUDE = {
+  channel: CHANNEL_SUMMARY,
+  template: TEMPLATE_SUMMARY,
+  campaignVariants: { orderBy: { key: 'asc' } },
+} satisfies Prisma.CampaignInclude;
+
+export interface CreateCampaignOptions {
+  sourceCampaignId?: string;
+}
+
+function abJson(prepared: PreparedAbTest | null): Prisma.InputJsonObject | typeof Prisma.DbNull {
+  return prepared ? (prepared.config as unknown as Prisma.InputJsonObject) : Prisma.DbNull;
+}
 
 @Injectable()
 export class CampaignsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly refs: CampaignRefsService,
+    private readonly abConfig: CampaignAbConfigService,
   ) {}
 
-  async create(organizationId: string, principal: AuthPrincipal, dto: CreateCampaignDto) {
-    await this.assertChannel(organizationId, dto.channelId);
+  async create(
+    organizationId: string,
+    principal: AuthPrincipal,
+    dto: CreateCampaignDto,
+    options: CreateCampaignOptions = {},
+  ) {
+    const channel = await this.refs.assertChannel(organizationId, dto.channelId);
     if (dto.templateId) {
-      await this.assertTemplate(organizationId, dto.channelId, dto.templateId);
+      await this.refs.assertTemplate(organizationId, dto.channelId, dto.templateId);
     }
-    const audience = await this.normalizeAudience(organizationId, dto.audience);
-    const campaign = await this.prisma.campaign.create({
-      data: {
-        organizationId,
-        channelId: dto.channelId,
-        templateId: dto.templateId,
-        segmentId: audience.segmentId,
-        name: dto.name,
-        description: dto.description,
-        audience: audience as Prisma.InputJsonObject,
-        variableMapping: (dto.variableMapping ?? {}) as Prisma.InputJsonObject,
-        mediaKey: dto.mediaKey,
-        scheduledAt: dto.scheduledAt,
-        timezone: dto.timezone,
-        throttlePerSecond: dto.throttlePerSecond ?? 20,
-        batchSize: dto.batchSize ?? 500,
-        requiresApproval: dto.requiresApproval ?? false,
-        createdById: principal.userId,
-        stats: computeStats({}) as unknown as Prisma.InputJsonObject,
-      },
-      include: { channel: CHANNEL_SUMMARY, template: TEMPLATE_SUMMARY },
+    const audience = await this.refs.normalizeAudience(organizationId, dto.audience);
+    const ab = await this.abConfig.prepare(organizationId, channel, dto.templateId, dto.abTest);
+    const campaign = await this.prisma.runInTransaction(async (tx) => {
+      const row = await tx.campaign.create({
+        data: {
+          organizationId,
+          channelId: dto.channelId,
+          templateId: dto.templateId,
+          segmentId: audience.segmentId,
+          name: dto.name,
+          description: dto.description,
+          audience: audience as Prisma.InputJsonObject,
+          variableMapping: (dto.variableMapping ?? {}) as Prisma.InputJsonObject,
+          mediaKey: dto.mediaKey,
+          scheduledAt: dto.scheduledAt,
+          timezone: dto.timezone,
+          throttlePerSecond: dto.throttlePerSecond ?? 20,
+          batchSize: dto.batchSize ?? 500,
+          requiresApproval: dto.requiresApproval ?? false,
+          trackLinks: dto.trackLinks ?? true,
+          abTest: abJson(ab),
+          sourceCampaignId: options.sourceCampaignId,
+          createdById: principal.userId,
+          stats: computeStats({}) as unknown as Prisma.InputJsonObject,
+        },
+      });
+      await this.abConfig.replaceVariants(tx, row.id, ab);
+      return tx.campaign.findUniqueOrThrow({ where: { id: row.id }, include: REFS_INCLUDE });
     });
     await this.audit.recordFor(principal, {
       action: 'campaign.created',
       resourceType: 'campaign',
       resourceId: campaign.id,
-      metadata: { name: campaign.name, channelId: campaign.channelId },
+      metadata: {
+        name: campaign.name,
+        channelId: campaign.channelId,
+        abTest: ab !== null,
+        sourceCampaignId: options.sourceCampaignId,
+      },
     });
     return campaign;
   }
@@ -72,40 +106,59 @@ export class CampaignsService {
     assertEditable(existing.status);
     const channelId = dto.channelId ?? existing.channelId;
     if (dto.channelId && dto.channelId !== existing.channelId) {
-      await this.assertChannel(organizationId, dto.channelId);
+      await this.refs.assertChannel(organizationId, dto.channelId);
+    }
+    if (dto.abTest === undefined) {
+      await this.abConfig.assertChannelChangeAllowed(existing, channelId);
     }
     const templateId = dto.templateId === undefined ? existing.templateId : dto.templateId;
     if (templateId && (templateId !== existing.templateId || channelId !== existing.channelId)) {
-      await this.assertTemplate(organizationId, channelId, templateId);
+      await this.refs.assertTemplate(organizationId, channelId, templateId);
     }
     const audience = dto.audience
-      ? await this.normalizeAudience(organizationId, dto.audience)
+      ? await this.refs.normalizeAudience(organizationId, dto.audience)
       : (existing.audience as CampaignAudience);
+    const ab =
+      dto.abTest === undefined
+        ? undefined
+        : await this.abConfig.prepare(
+            organizationId,
+            await this.refs.assertChannel(organizationId, channelId),
+            templateId,
+            dto.abTest,
+          );
     // Editing an approved campaign invalidates the approval so the approver sees the final content.
     const clearsApproval = existing.requiresApproval && existing.approvedAt !== null;
     const nextStatus: CampaignStatus =
       clearsApproval && existing.status === 'SCHEDULED' ? 'DRAFT' : existing.status;
-    const updated = await this.prisma.campaign.update({
-      where: { id: existing.id },
-      data: {
-        channelId,
-        templateId,
-        segmentId: audience.segmentId ?? null,
-        name: dto.name,
-        description: dto.description,
-        audience: audience as Prisma.InputJsonObject,
-        variableMapping: dto.variableMapping as Prisma.InputJsonObject | undefined,
-        mediaKey: dto.mediaKey,
-        scheduledAt: dto.scheduledAt,
-        timezone: dto.timezone,
-        throttlePerSecond: dto.throttlePerSecond,
-        batchSize: dto.batchSize,
-        requiresApproval: dto.requiresApproval,
-        approvedAt: clearsApproval ? null : undefined,
-        approvedById: clearsApproval ? null : undefined,
-        status: nextStatus,
-      },
-      include: { channel: CHANNEL_SUMMARY, template: TEMPLATE_SUMMARY },
+    const updated = await this.prisma.runInTransaction(async (tx) => {
+      await tx.campaign.update({
+        where: { id: existing.id },
+        data: {
+          channelId,
+          templateId,
+          segmentId: audience.segmentId ?? null,
+          name: dto.name,
+          description: dto.description,
+          audience: audience as Prisma.InputJsonObject,
+          variableMapping: dto.variableMapping as Prisma.InputJsonObject | undefined,
+          mediaKey: dto.mediaKey,
+          scheduledAt: dto.scheduledAt,
+          timezone: dto.timezone,
+          throttlePerSecond: dto.throttlePerSecond,
+          batchSize: dto.batchSize,
+          requiresApproval: dto.requiresApproval,
+          trackLinks: dto.trackLinks,
+          abTest: ab === undefined ? undefined : abJson(ab),
+          approvedAt: clearsApproval ? null : undefined,
+          approvedById: clearsApproval ? null : undefined,
+          status: nextStatus,
+        },
+      });
+      if (ab !== undefined) {
+        await this.abConfig.replaceVariants(tx, existing.id, ab);
+      }
+      return tx.campaign.findUniqueOrThrow({ where: { id: existing.id }, include: REFS_INCLUDE });
     });
     await this.audit.recordFor(principal, {
       action: 'campaign.updated',
@@ -133,7 +186,7 @@ export class CampaignsService {
   async getById(organizationId: string, id: string) {
     const campaign = await this.prisma.campaign.findFirst({
       where: { id, organizationId, deletedAt: null },
-      include: { channel: CHANNEL_SUMMARY, template: TEMPLATE_SUMMARY },
+      include: REFS_INCLUDE,
     });
     if (!campaign) {
       throw new NotFoundDomainError('Campaign', id);
@@ -208,66 +261,5 @@ export class CampaignsService {
   private presentStats(campaign: Campaign) {
     const stored = readStats(campaign.stats);
     return Object.keys(stored).length > 0 ? stored : computeStats({});
-  }
-
-  private async assertChannel(organizationId: string, channelId: string): Promise<Channel> {
-    const channel = await this.prisma.channel.findFirst({
-      where: { id: channelId, organizationId, deletedAt: null },
-    });
-    if (!channel) {
-      throw new NotFoundDomainError('Channel', channelId);
-    }
-    if (channel.status !== 'CONNECTED') {
-      throw new ValidationDomainError('Channel is not connected', {
-        channelId,
-        status: channel.status,
-      });
-    }
-    return channel;
-  }
-
-  private async assertTemplate(organizationId: string, channelId: string, templateId: string) {
-    const template = await this.prisma.messageTemplate.findFirst({
-      where: { id: templateId, organizationId, channelId },
-    });
-    if (!template) {
-      throw new NotFoundDomainError('Template', templateId);
-    }
-    if (template.status !== 'APPROVED') {
-      throw new ValidationDomainError('Template is not approved', {
-        templateId,
-        status: template.status,
-      });
-    }
-    return template;
-  }
-
-  private async normalizeAudience(
-    organizationId: string,
-    audience?: CampaignAudience,
-  ): Promise<CampaignAudience> {
-    const out: CampaignAudience = {};
-    if (!audience) {
-      return out;
-    }
-    if (audience.segmentId) {
-      const segment = await this.prisma.segment.findFirst({
-        where: { id: audience.segmentId, organizationId },
-      });
-      if (!segment) {
-        throw new NotFoundDomainError('Segment', audience.segmentId);
-      }
-      out.segmentId = segment.id;
-    }
-    if (audience.contactIds?.length) {
-      out.contactIds = Array.from(new Set(audience.contactIds));
-    }
-    if (audience.tagIds?.length) {
-      out.tagIds = Array.from(new Set(audience.tagIds));
-    }
-    if (audience.rules) {
-      out.rules = audience.rules;
-    }
-    return out;
   }
 }

@@ -22,6 +22,7 @@ import {
   MIN_BATCH_SIZE,
   MIN_THROTTLE_PER_SECOND,
 } from '../campaign-batching';
+import { AbTestDto } from './ab-test.dto';
 
 export class CampaignAudienceDto {
   @ApiPropertyOptional()
@@ -123,4 +124,15 @@ export class CreateCampaignDto {
   @IsOptional()
   @IsBoolean()
   requiresApproval?: boolean;
+
+  @ApiPropertyOptional({ default: true, description: 'Rewrite outbound URLs into tracked links' })
+  @IsOptional()
+  @IsBoolean()
+  trackLinks?: boolean;
+
+  @ApiPropertyOptional({ type: AbTestDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AbTestDto)
+  abTest?: AbTestDto;
 }

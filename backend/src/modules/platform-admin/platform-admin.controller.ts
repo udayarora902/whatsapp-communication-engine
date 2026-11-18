@@ -11,6 +11,8 @@ import { RequestMeta } from '../auth/login-protection.service';
 import { AdminOrganizationsService } from './admin-organizations.service';
 import { AdminUsersService } from './admin-users.service';
 import {
+  AdminEvolutionDto,
+  AdminOrganizationKindDto,
   AdminOrganizationsQueryDto,
   AdminReasonDto,
   AdminUsersQueryDto,
@@ -71,6 +73,43 @@ export class PlatformAdminController {
     return result;
   }
 
+  @Post('organizations/:id/kind')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Convert an organization between STANDARD and AGENCY' })
+  async setKind(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminOrganizationKindDto,
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @ClientInfo() meta: RequestMeta,
+  ) {
+    const result = await this.organizations.setKind(id, dto.kind);
+    await this.record(principal, meta, 'admin.organization_kind_changed', 'organization', id, {
+      reason: dto.reason,
+      organizationId: id,
+      kind: result.kind,
+      previous: result.previous,
+    });
+    return result;
+  }
+
+  @Post('organizations/:id/channels/evolution')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Allow or forbid the unofficial Evolution adapter for an organization' })
+  async setEvolution(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminEvolutionDto,
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @ClientInfo() meta: RequestMeta,
+  ) {
+    const result = await this.organizations.setEvolutionEnabled(id, dto.enabled);
+    await this.record(principal, meta, 'admin.organization_evolution_changed', 'organization', id, {
+      reason: dto.reason,
+      organizationId: id,
+      enabled: result.evolutionEnabled,
+    });
+    return result;
+  }
+
   @Get('users')
   listUsers(@Query() query: AdminUsersQueryDto) {
     return this.users.list(query);
@@ -119,7 +158,12 @@ export class PlatformAdminController {
       action,
       resourceType,
       resourceId,
-      metadata: { reason: metadata.reason ?? null, platformAdmin: true },
+      metadata: {
+        reason: metadata.reason ?? null,
+        platformAdmin: true,
+        ...(metadata.kind ? { kind: metadata.kind, previous: metadata.previous } : {}),
+        ...(metadata.enabled !== undefined ? { evolutionEnabled: metadata.enabled } : {}),
+      },
       ipAddress: meta.ipAddress,
       userAgent: meta.userAgent,
     });

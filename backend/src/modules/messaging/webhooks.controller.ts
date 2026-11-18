@@ -25,6 +25,7 @@ import { DomainError, InvalidStateDomainError } from '../../common/errors/domain
 import { normalizePhone, toWaId } from '../../common/utils/phone';
 import { QUEUES } from '../../infra/queue/queue-names';
 import { ChannelsService } from '../channels/channels.service';
+import { EvolutionChannelsService } from '../channels/evolution-channels.service';
 import {
   EVOLUTION_WEBHOOK_SECRET_KIND,
   verifyApiKey,
@@ -47,6 +48,7 @@ export class WebhooksController {
     private readonly meta: MetaCloudProvider,
     private readonly mock: MockProvider,
     private readonly channels: ChannelsService,
+    private readonly evolution: EvolutionChannelsService,
     @InjectQueue(QUEUES.WEBHOOK_INBOUND) private readonly queue: Queue<WebhookInboundJobData>,
   ) {}
 
@@ -133,6 +135,13 @@ export class WebhooksController {
         HttpStatus.UNAUTHORIZED,
       );
     }
+    if (!(await this.evolution.isEnabledFor(loaded.channel.organizationId))) {
+      throw new DomainError(
+        'PROVIDER_DISABLED_FOR_ORGANIZATION',
+        'The Evolution provider is not enabled for this organization',
+        HttpStatus.FORBIDDEN,
+      );
+    }
     const raw = request.rawBody ?? Buffer.from(JSON.stringify(body ?? {}));
     await this.enqueue(
       { provider: ProviderKind.EVOLUTION, body, channelId, receivedAt: new Date().toISOString() },
@@ -164,6 +173,9 @@ export class WebhooksController {
       providerMessageId,
       mediaId: dto.mediaId,
       mimeType: dto.mimeType,
+      interactive: dto.interactive,
+      referral: dto.referral,
+      contextProviderMessageId: dto.contextProviderMessageId,
     });
     const jobId = await this.enqueueMock(channel.id, body);
     return { jobId, providerMessageId };

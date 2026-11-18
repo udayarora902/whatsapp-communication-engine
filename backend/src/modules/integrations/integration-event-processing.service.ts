@@ -1,3 +1,7 @@
+import {
+  SHOPIFY_PRODUCT_DELETED_EVENT,
+  SHOPIFY_PRODUCT_UPDATED_EVENT,
+} from '../catalog/catalog.contracts';
 import { Injectable, Logger } from '@nestjs/common';
 import { Integration, IntegrationProvider } from '@prisma/client';
 import { PrismaService } from '../../infra/prisma/prisma.service';
@@ -11,7 +15,7 @@ import {
 } from './connectors/connector.interface';
 import { ConnectorRegistry } from './connectors/connector.registry';
 import { NotificationsService } from '../notifications/notifications.service';
-import { IntegrationCommerceService } from './integration-commerce.service';
+import { CommerceEventPublisher } from './commerce-event-publisher.service';
 import { StoredWebhookPayload } from './integration-events.service';
 import { IntegrationRetryableError, isRetryableFailure } from './integrations.errors';
 
@@ -24,7 +28,7 @@ export class IntegrationEventProcessingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly registry: ConnectorRegistry,
-    private readonly commerce: IntegrationCommerceService,
+    private readonly publisher: CommerceEventPublisher,
     private readonly events: DomainEventPublisher,
     private readonly carts: AbandonedCartTracker,
     private readonly notifications: NotificationsService,
@@ -106,13 +110,12 @@ export class IntegrationEventProcessingService {
         await this.carts.complete(integration.id, checkoutToken);
       }
     }
-    const contact = await this.commerce.resolveContact(
-      integration.organizationId,
-      item.contact,
-      integration.provider,
-    );
+    const contact = await this.publisher.resolveContact(integration, item);
     if (!contact) {
       return false;
+    }
+    if (await this.publisher.publish(integration, item, contact.id)) {
+      return true;
     }
     const base = {
       contactId: contact.id,
@@ -120,35 +123,6 @@ export class IntegrationEventProcessingService {
       provider: integration.provider,
     };
     switch (item.eventType) {
-      case 'order.created': {
-        const order = item.order;
-        if (order) {
-          await this.commerce.applyOrder(
-            integration.organizationId,
-            contact.id,
-            order.id,
-            order.amount,
-            item.occurredAt,
-          );
-          this.events.publish(EVENTS.ORDER_CREATED, integration.organizationId, {
-            ...base,
-            orderId: order.id,
-            orderNumber: order.number,
-            amount: order.amount,
-            currency: order.currency,
-            items: order.items ?? [],
-          });
-        }
-        return true;
-      }
-      case 'order.delivered':
-        this.events.publish(EVENTS.ORDER_DELIVERED, integration.organizationId, {
-          ...base,
-          orderId: item.order?.id,
-          amount: item.order?.amount,
-          currency: item.order?.currency,
-        });
-        return true;
       case 'payment.failed':
         this.events.publish(EVENTS.PAYMENT_FAILED, integration.organizationId, {
           ...base,
@@ -229,6 +203,19 @@ export class IntegrationEventProcessingService {
       if (result.count > 0) {
         await this.notifyAdminsOfUninstall(integration);
       }
+      return true;
+    }
+    if (topic === 'products/update' || topic === 'products/delete') {
+      const productId = asString(item.raw.productId);
+      if (!productId) {
+        return false;
+      }
+      // The catalog domain listens and resyncs the product; integrations only announces the change.
+      this.events.publish(
+        topic === 'products/update' ? SHOPIFY_PRODUCT_UPDATED_EVENT : SHOPIFY_PRODUCT_DELETED_EVENT,
+        integration.organizationId,
+        { integrationId: integration.id, organizationId: integration.organizationId, productId },
+      );
       return true;
     }
     if (topic !== 'checkouts/create' && topic !== 'checkouts/update') {

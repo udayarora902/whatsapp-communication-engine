@@ -3,6 +3,9 @@ import { BillingModule } from '../billing/billing.module';
 import { ChannelsModule } from '../channels/channels.module';
 import { ContactsModule } from '../contacts/contacts.module';
 import { TemplatesModule } from '../templates/templates.module';
+import { WhatsAppFlowsCoreModule } from '../whatsapp-flows/core/whatsapp-flows-core.module';
+import { AdReferralService } from './ad-referral.service';
+import { AdReferralsController } from './ad-referrals.controller';
 import { ChannelRateLimiterService } from './channel-rate-limiter.service';
 import { ConversationsCoreService } from './conversations-core.service';
 import { InboundMessageHandler } from './inbound-message.handler';
@@ -14,13 +17,22 @@ import { MessagesController } from './messages.controller';
 import { MessagingService } from './messaging.service';
 import { OutboundPayloadBuilder } from './outbound-payload.builder';
 import { OutboundSendHandler } from './outbound-send.handler';
+import { RichContentResolver } from './rich-content.resolver';
 import { StatusUpdateHandler } from './status-update.handler';
+import { TemplateSendPreparer } from './template-send.preparer';
 import { WebhookDispatchService } from './webhook-dispatch.service';
 import { WebhooksController } from './webhooks.controller';
 
 @Module({
-  imports: [ChannelsModule, TemplatesModule, ContactsModule, BillingModule],
-  controllers: [MessagesController, MediaController, WebhooksController],
+  imports: [
+    ChannelsModule,
+    TemplatesModule,
+    ContactsModule,
+    BillingModule,
+    WhatsAppFlowsCoreModule,
+  ],
+  // The ad referral controller is registered first so its literal path wins over messages/:id.
+  controllers: [AdReferralsController, MessagesController, MediaController, WebhooksController],
   providers: [
     MessagingService,
     ConversationsCoreService,
@@ -33,6 +45,9 @@ import { WebhooksController } from './webhooks.controller';
     InboundMessageHandler,
     StatusUpdateHandler,
     WebhookDispatchService,
+    RichContentResolver,
+    TemplateSendPreparer,
+    AdReferralService,
   ],
   exports: [
     MessagingService,

@@ -3,11 +3,14 @@ import { AddressInfo } from 'node:net';
 import { Contact, Conversation, Message, Prisma, UsageMeter } from '@prisma/client';
 import { Socket, io } from 'socket.io-client';
 import request from 'supertest';
+import { DomainEventPublisher } from '../../src/common/events/domain-event.publisher';
+import { EVENTS } from '../../src/common/events/event-names';
 import { periodKey } from '../../src/common/utils/slug';
 import { PrismaService } from '../../src/infra/prisma/prisma.service';
 import { BillingService } from '../../src/modules/billing/billing.service';
 import { ContactsService } from '../../src/modules/contacts/contacts.service';
 import { SendMessageInput } from '../../src/modules/messaging/messaging.contracts';
+import { ConversationsCoreService } from '../../src/modules/messaging/conversations-core.service';
 import { MessagingService } from '../../src/modules/messaging/messaging.service';
 import { TestApp, TestTenant } from './test-app';
 
@@ -23,23 +26,16 @@ export function createFakeMessaging(): FakeMessaging {
     calls,
     enqueue: async (input) => {
       calls.push(input);
+      const { organizationId, channelId, type } = input;
+      const now = new Date();
       return {
-        id: randomUUID(),
-        organizationId: input.organizationId,
-        channelId: input.channelId,
+        ...{ id: randomUUID(), organizationId, channelId, type, provider: 'MOCK', payload: {} },
         conversationId: input.conversationId ?? randomUUID(),
         contactId: input.contactId ?? randomUUID(),
-        provider: 'MOCK',
-        direction: 'OUTBOUND',
-        type: input.type,
-        status: 'QUEUED',
-        body: input.text ?? null,
-        payload: {},
+        ...{ direction: 'OUTBOUND', status: 'QUEUED', body: input.text ?? null, attemptCount: 0 },
         senderUserId: input.senderUserId ?? null,
         senderType: input.senderType ?? 'USER',
-        attemptCount: 0,
-        createdAt: new Date(),
-        updatedAt: new Date(),
+        ...{ createdAt: now, updatedAt: now },
       } as unknown as Message;
     },
   };
@@ -111,6 +107,41 @@ export async function createInboundMessage(
       senderType: 'SYSTEM',
     },
   });
+}
+
+export interface InboundInput {
+  text?: string;
+  reply?: { kind: 'button' | 'list'; id: string; title: string };
+  times?: number;
+}
+
+// Stores, touches (possibly reopening) and publishes an inbound message, awaiting all listeners.
+export async function receiveInbound(t: TestApp, c: Conversation, input: InboundInput = {}) {
+  const { reply, text = null } = input;
+  const interactive = reply ? { type: `${reply.kind}_reply`, [`${reply.kind}_reply`]: reply } : {};
+  const { organizationId, channelId, contactId } = c;
+  const message = await t.prisma.message.create({
+    data: {
+      organizationId,
+      channelId,
+      contactId,
+      conversationId: c.id,
+      provider: 'MOCK',
+      direction: 'INBOUND',
+      status: 'RECEIVED',
+      type: reply ? 'INTERACTIVE' : 'TEXT',
+      body: text,
+      senderType: 'USER',
+      payload: reply ? { interactive } : {},
+    },
+  });
+  await t.app.get(ConversationsCoreService).touchForMessage(c.id, message);
+  const payload = { messageId: message.id, conversationId: c.id, contactId, channelId, text };
+  const event = { ...payload, type: message.type, reply: reply ?? null };
+  const publisher = t.app.get(DomainEventPublisher);
+  const publish = () => publisher.publishAsync(EVENTS.MESSAGE_RECEIVED, organizationId, event);
+  await Promise.all(Array.from({ length: input.times ?? 1 }, publish));
+  return message;
 }
 
 export interface InvitedMember {

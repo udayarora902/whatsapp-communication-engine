@@ -4,6 +4,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { AnalyticsAgentsService } from './analytics-agents.service';
 import { AnalyticsCampaignsService } from './analytics-campaigns.service';
 import { AnalyticsRange, OverviewReport } from './analytics.types';
+import { campaignTotals } from './campaign-metrics';
 import {
   countsByKey,
   messageRates,
@@ -124,18 +125,7 @@ export class AnalyticsOverviewService {
   }
 
   private async campaigns(organizationId: string, range: AnalyticsRange) {
-    const rows = await this.campaignsService.campaigns(organizationId, range);
-    const totals = rows.reduce(
-      (acc, r) => ({
-        sent: acc.sent + r.sent,
-        delivered: acc.delivered + r.delivered,
-        read: acc.read + r.read,
-        replied: acc.replied + r.replied,
-        attributedRevenue: acc.attributedRevenue + r.attributedRevenue,
-      }),
-      { sent: 0, delivered: 0, read: 0, replied: 0, attributedRevenue: 0 },
-    );
-    return { count: rows.length, ...totals, replyRate: ratio(totals.replied, totals.sent) };
+    return campaignTotals(await this.campaignsService.campaigns(organizationId, range));
   }
 
   private async ai(organizationId: string, range: AnalyticsRange) {

@@ -1,0 +1,41 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "102290129340398",
+      "changes": [
+        {
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {
+              "display_phone_number": "15550783881",
+              "phone_number_id": "106540352242922"
+            },
+            "contacts": [{ "profile": { "name": "Ravi Kumar" }, "wa_id": "919822222222" }],
+            "messages": [
+              {
+                "referral": {
+                  "source_url": "https://fb.me/3cr4Wqqkv",
+                  "source_id": "120208870012340567",
+                  "source_type": "ad",
+                  "headline": "Winter sale: 40% off sneakers",
+                  "body": "Tap to chat with us on WhatsApp",
+                  "media_type": "image",
+                  "image_url": "https://scontent.xx.fbcdn.net/v/t45.1600-4/ad-image.jpg",
+                  "thumbnail_url": "https://scontent.xx.fbcdn.net/v/t45.1600-4/ad-thumb.jpg",
+                  "ctwa_clid": "ARAkLkA8rmlFeiCktEJQ-QTwRiyYHAFDLMNDBH0CD3qpjd0HR4irJ6LEkR7JwFF4XvnO2E4Nx0-eM-GABDLOPaOdRMv-_zfUQ2a"
+                },
+                "from": "919822222222",
+                "id": "wamid.HBgMOTE5ODIyMjIyMjIyFQIAEhgUM0VCMDRDMjBCRTRGNTk5QTk2NUMA",
+                "timestamp": "1764670100",
+                "text": { "body": "Hi, is this still available?" },
+                "type": "text"
+              }
+            ]
+          },
+          "field": "messages"
+        }
+      ]
+    }
+  ]
+}

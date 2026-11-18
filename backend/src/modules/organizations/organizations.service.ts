@@ -6,6 +6,7 @@ import { uniqueSlug } from '../../common/utils/slug';
 import { PrincipalService, readRequireMfa } from '../auth/principal.service';
 import { SYSTEM_ROLES } from '../rbac/system-roles';
 import { UpdateOrganizationDto } from './dto/organizations.dto';
+import { assertPlatformKeysUnchanged, mergeSettings } from './settings-merge';
 
 @Injectable()
 export class OrganizationsService {
@@ -68,16 +69,32 @@ export class OrganizationsService {
     return organization;
   }
 
-  async update(organizationId: string, dto: UpdateOrganizationDto): Promise<Organization> {
+  // Settings are merged into the stored object rather than replacing it, so a client that sends
+  // one section never wipes another, including platform controlled keys it may not change.
+  async update(
+    organizationId: string,
+    dto: UpdateOrganizationDto,
+    actor: { isPlatformAdmin: boolean } = { isPlatformAdmin: false },
+  ): Promise<Organization> {
+    let settings: Prisma.InputJsonValue | undefined;
+    if (dto.settings !== undefined) {
+      const current = await this.prisma.organization.findUnique({
+        where: { id: organizationId },
+        select: { settings: true },
+      });
+      const merged = mergeSettings(current?.settings, dto.settings);
+      assertPlatformKeysUnchanged(current?.settings, merged, actor.isPlatformAdmin);
+      settings = merged as Prisma.InputJsonValue;
+    }
     const data: Prisma.OrganizationUpdateInput = {
       name: dto.name,
       timezone: dto.timezone,
       country: dto.country,
-      settings: dto.settings as Prisma.InputJsonValue | undefined,
+      settings,
     };
     const updated = await this.prisma.organization.update({ where: { id: organizationId }, data });
     if (dto.settings !== undefined) {
-      // Membership snapshots cache security.requireMfa, so they must be rebuilt.
+      // Membership and agency snapshots cache security and agency settings, so they are rebuilt.
       await this.principals.invalidateOrganization(organizationId);
     }
     return updated;

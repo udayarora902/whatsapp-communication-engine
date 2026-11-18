@@ -31,8 +31,9 @@ export interface EvolutionChannelCreated {
   qr: EvolutionQrView;
 }
 
-// Creation and QR pairing for unofficial Evolution channels. Gated by integrations.evolutionEnabled
-// at every entry point; see providers/evolution/README.md for the risk assessment.
+// Creation and QR pairing for unofficial Evolution channels. Gated by the platform flag
+// integrations.evolutionEnabled and the organization setting channels.evolutionEnabled at every
+// entry point; see providers/evolution/README.md for the risk assessment.
 @Injectable()
 export class EvolutionChannelsService {
   private readonly logger = new Logger(EvolutionChannelsService.name);
@@ -45,7 +46,22 @@ export class EvolutionChannelsService {
     private readonly provider: EvolutionProvider,
   ) {}
 
-  assertSelectable(): void {
+  // Organizations opt in through settings.channels.evolutionEnabled, which platform admins set with
+  // the regular organization settings update. Both switches must be on.
+  async isEnabledFor(organizationId: string): Promise<boolean> {
+    if (!this.client.enabled) {
+      return false;
+    }
+    const organization = await this.prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { settings: true },
+    });
+    const settings = (organization?.settings ?? {}) as Record<string, unknown>;
+    const channels = (settings.channels ?? {}) as Record<string, unknown>;
+    return channels.evolutionEnabled === true;
+  }
+
+  async assertSelectable(organizationId: string): Promise<void> {
     if (!this.client.enabled) {
       throw new DomainError(
         'PROVIDER_DISABLED',
@@ -62,13 +78,20 @@ export class EvolutionChannelsService {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
+    if (!(await this.isEnabledFor(organizationId))) {
+      throw new DomainError(
+        'PROVIDER_DISABLED_FOR_ORGANIZATION',
+        'The Evolution provider is not enabled for this organization',
+        HttpStatus.FORBIDDEN,
+      );
+    }
   }
 
   async create(
     organizationId: string,
     dto: CreateEvolutionChannelDto,
   ): Promise<EvolutionChannelCreated> {
-    this.assertSelectable();
+    await this.assertSelectable(organizationId);
     await this.channels.assertCanCreate(organizationId);
     const id = randomUUID();
     const instanceName = `qr-${id}`;
@@ -129,7 +152,7 @@ export class EvolutionChannelsService {
     if (channel.provider !== ProviderKind.EVOLUTION) {
       throw new InvalidStateDomainError('QR pairing is only available for EVOLUTION channels');
     }
-    this.assertSelectable();
+    await this.assertSelectable(organizationId);
     const base = { channelId, status: channel.status, unofficial: true as const };
     if (channel.status === ChannelStatus.CONNECTED) {
       return { ...base, base64: null, pairingCode: null, code: null };
