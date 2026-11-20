@@ -76,6 +76,7 @@ No file over 300 lines. Split by responsibility (service per aggregate, controll
 - Optimistic concurrency uses a `version` column where present (conversations). Updates include `where: { id, version }` and increment the version.
 - Schema changes: add to the domain's `.prisma` file, run `pnpm prisma:migrate --name <change>`, commit the migration. Do not edit applied migrations.
 - Never do unbounded `findMany`. Paginate with `PaginationQueryDto` or iterate with cursors in batches.
+- Public pagination has two shapes. Page based lists take `page` and `pageSize` and return `{ items, page, pageSize, total, hasMore }`. Feeds that grow while being read (conversations, messages, timelines) take `cursor` and `limit` and return a `nextCursor`. Use cursor pagination whenever new rows arrive at the top of a list.
 
 ## Queues and workers
 

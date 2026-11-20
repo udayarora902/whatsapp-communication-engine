@@ -53,7 +53,7 @@ export function setup() {
 
 export function agentReads(ctx) {
   const responses = [
-    get('/conversations?pageSize=25', ctx, 'GET /conversations'),
+    get('/conversations?limit=25', ctx, 'GET /conversations'),
     get('/contacts?pageSize=25', ctx, 'GET /contacts'),
     get(`/contacts/${pick(ctx.contactIds)}`, ctx, 'GET /contacts/:id'),
     get('/analytics/overview', ctx, 'GET /analytics/overview'),
