@@ -42,7 +42,10 @@ pnpm check:lines        # enforces the 300 line file limit
 - [Security model](docs/SECURITY.md)
 - [Open source inventory and licensing](docs/OPEN_SOURCE_INVENTORY.md)
 - [Runbook](docs/RUNBOOK.md)
+- [Testing guide (automated, rehearsal, real WhatsApp, real commerce, free staging)](docs/TESTING_GUIDE.md)
 
 ## Product scope
 
 The product requirements document describes twelve modules. The backend implements all of them as domain modules under `backend/src/modules`: authentication and organizations, WhatsApp channel management, messaging engine, contact CRM, campaigns, visual automation engine, shared inbox, AI agent platform, integrations, analytics, billing, and the developer platform.
+
+Beyond the PRD, it adds what a commerce focused WhatsApp platform needs: tracked links with revenue attribution, campaign A/B tests and retargeting, ready-made Shopify flows (COD confirmation, COD to prepaid, shipping updates, abandoned carts, reviews, winback), inbox automations (business hours, away and keyword replies, CSAT), click to chat links, QR codes and a website widget, rich interactive and catalog messages, WhatsApp Flows, Click to WhatsApp ad attribution, product catalog sync, SSO with OIDC and SAML, agency workspaces, MFA, Row Level Security, GDPR export and erasure, metrics, tracing and load tests.

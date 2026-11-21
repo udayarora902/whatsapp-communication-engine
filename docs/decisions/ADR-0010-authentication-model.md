@@ -18,3 +18,7 @@ Users log in from a web app; machines call the public API; both must be tenant s
 
 - Stolen refresh tokens are detected on reuse and the whole family is revoked.
 - API keys can never reach billing, member or security endpoints.
+
+## Update 2026-11-21
+
+MFA (TOTP with recovery codes), account lockout, session listing and revocation, access token revocation on password change, OIDC and SAML single sign on with domain enforcement, and platform admin step up are implemented. See ADR 0015.

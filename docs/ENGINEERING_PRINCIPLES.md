@@ -101,7 +101,7 @@ Legend: **Now** means implemented or enforced in the current codebase. **Later**
 | Alerts | Later | On error budget burn, queue depth and webhook failure rates |
 | SLOs, SLIs, error budgets | Now | Targets documented in the PRD (99.9 percent availability, P95 under 300 ms); measured once metrics exist |
 | Observability | Now | Request ids, audit logs, job ids and execution step logs make incidents traceable today |
-| Latency, throughput, P99, tail latency | Later | Measured with k6 load tests before launch |
+| Latency, throughput, P99, tail latency | Now | k6 scenarios with SLO thresholds in `backend/load-tests`; baseline P95 under 15 ms at 250 requests per second on one machine |
 | Production incidents, on-call, postmortems | Later | Runbook skeleton in `docs/RUNBOOK.md`; process starts with the first customers |
 
 ## Security

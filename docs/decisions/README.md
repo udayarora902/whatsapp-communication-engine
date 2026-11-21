@@ -32,3 +32,6 @@ Date: YYYY-MM-DD
 | 0012 | Realtime inbox updates bridged through Redis |
 | 0013 | Privacy requests and data retention |
 | 0014 | GST, proration and webhook replay protection in billing |
+| 0015 | Single sign on and agency access |
+| 0016 | Tracked links and revenue attribution |
+| 0017 | Campaign A/B testing |

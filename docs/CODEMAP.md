@@ -142,6 +142,19 @@ Overview (contacts, conversations, messages, campaigns, agents, AI, automations,
 - **developer-api:** `schemaVersion` on envelopes, per event payload examples, encrypted custom headers, delivery durations.
 - **plan limits:** contacts (not for inbound messages), members, channels, workflows, campaigns per month, messages and AI runs.
 
+### Growth, commerce and enterprise modules (December 2026)
+
+- **links:** tracked short links (`/l/:code`, Redis-cached redirect, asynchronous click recording on `link-click`), bot filtering, and last click revenue attribution emitting `link.clicked` and `link.conversion` (ADR 0016). Read first: `links.service.ts`, `services/link-attribution.service.ts`.
+- **growth:** click to chat entry links (`/w/:slug` to wa.me with a reference token), a dependency free QR encoder (`qr/`), the embeddable website widget (`/widget/v1.js`) with origin restricted config and consented opt in, and a growth summary. Read first: `entry-links/growth-attribution.listener.ts`, `widgets/widget-script.ts`.
+- **campaigns/ab:** deterministic variant assignment, winner selection, z test, holdout release and reconciliation (ADR 0017); `campaign-retarget.service.ts` builds follow up drafts from engagement segment rules (`segments/rules/segment-engagement.ts`).
+- **automation/templates:** the ready-made flow library (COD confirmation, COD to prepaid, order and shipping updates, review requests, abandoned cart, welcome, winback), installed as drafts. Commerce node handlers call `integrations/commerce-actions.service.ts` (Shopify Admin and Razorpay payment links). `wait_for_reply` matches button reply ids.
+- **inbox automations:** business hours (`business-hours.ts`), away and greeting messages, keyword auto replies (`auto-reply-matcher.ts`), and CSAT surveys (`csat-*.service.ts`). Every automation claims its work in Redis before sending because the inbox runs in both processes.
+- **catalog:** product catalogs (manual or Shopify), Shopify GraphQL import with throttle awareness, Meta `items_batch` sync, and `getForMessaging` for product messages.
+- **whatsapp-flows:** Flow JSON drafts, the Meta lifecycle (create, asset upload, publish, deprecate, preview), flow tokens, and response capture with attribute mapping. `core/` is shared with messaging so responses are recorded in the worker.
+- **messaging rich content:** ten structured message types validated against Meta limits (`rich-content.validator.ts`), carousel, offer, coupon, catalog and flow template parameters, and Click to WhatsApp ad referrals (`ad-referral.service.ts`).
+- **sso:** OIDC and SAML connections, DNS domain verification, just in time provisioning and enforcement (ADR 0015). **organizations/agency:** client organizations with capped implicit access. **auth/platform-admin-gate.service.ts:** step up MFA and the IP allowlist for operator routes.
+- **load-tests/k6:** hot path scenarios with SLO thresholds; baselines in `load-tests/results/`. **scripts/rehearsal:** a full business day driven over HTTP against the running app.
+
 ## Request lifecycle cheat sheet
 
 1. `ThrottlerGuard` rate limits by IP.

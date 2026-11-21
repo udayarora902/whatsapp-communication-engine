@@ -91,8 +91,18 @@ Security is a release requirement. This document lists the controls that exist i
 
 The app refuses to boot in production with placeholder JWT secrets, a missing or short `ENCRYPTION_KEY`, default Meta secrets, or `EXPOSE_DEV_TOKENS=true`.
 
+## Single sign on and agencies
+
+- OIDC (PKCE, nonce, JWKS verification) and SAML 2.0 (restricted parser, exclusive C14N, RSA-SHA256, wrapping and replay defences) with DNS verified domains and optional enforcement. Tokens reach the browser only through a one time code bound to the login state.
+- Agency staff reach client organizations only through capped, audited implicit access that never includes organization deletion.
+- Platform admin routes require MFA, a 10 minute step up bound to the session, and optionally an allowlisted IP (`PLATFORM_ADMIN_ALLOWED_IPS`).
+- Only platform admins can enable the unofficial WhatsApp adapter for an organization.
+
+## Public growth endpoints
+
+Short links, click to chat links and the widget are public by design. They never reveal tenant ids, store IPs only as salted hashes, restrict widget CORS to configured origins, rate limit opt ins per IP and per widget, and escape every setting rendered into JavaScript.
+
 ## Roadmap
 
-- Step-up MFA and IP allowlists for platform admin actions.
 - Secrets manager integration in production.
 - WAF and DDoS protection at the edge.
