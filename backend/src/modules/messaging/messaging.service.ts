@@ -85,7 +85,7 @@ export class MessagingService implements OutboundMessagePort {
     const contact = await this.resolveContact(input);
     await this.assertConsent(input, contact);
     const conversation = await this.resolveConversation(input, contact);
-    this.assertServiceWindow(input, channel, conversation);
+    await this.assertServiceWindow(input, channel, conversation);
     const template = await this.templates.prepare(input, channel);
     const rich = isRichType(input.type)
       ? await this.rich.prepare(input, channel, conversation)
@@ -205,11 +205,11 @@ export class MessagingService implements OutboundMessagePort {
     return this.conversations.findOrOpen(input.organizationId, input.channelId, contact.id);
   }
 
-  private assertServiceWindow(
+  private async assertServiceWindow(
     input: SendMessageInput,
     channel: Channel,
     conversation: Conversation,
-  ): void {
+  ): Promise<void> {
     if (input.type === 'TEMPLATE') {
       return;
     }
@@ -217,7 +217,23 @@ export class MessagingService implements OutboundMessagePort {
     if (channel.provider === ProviderKind.MOCK && settings.ignoreServiceWindow === true) {
       return;
     }
-    if (!isWithinServiceWindow(conversation)) {
+    if (isWithinServiceWindow(conversation)) {
+      return;
+    }
+    // The window belongs to the customer and business number pair, not to one inbox thread. A send
+    // after the last thread was resolved opens a fresh conversation without inbound messages, so
+    // the customer's latest message is looked up across the pair's conversations.
+    const latest = await this.prisma.conversation.findFirst({
+      where: {
+        organizationId: input.organizationId,
+        channelId: channel.id,
+        contactId: conversation.contactId,
+        lastInboundAt: { not: null },
+      },
+      orderBy: { lastInboundAt: 'desc' },
+      select: { lastInboundAt: true },
+    });
+    if (!latest || !isWithinServiceWindow(latest)) {
       throw new DomainError(
         'SERVICE_WINDOW_CLOSED',
         'The 24 hour customer service window is closed; send an approved template instead',

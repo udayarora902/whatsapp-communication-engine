@@ -43,10 +43,12 @@ import { WorkflowsService } from './workflows.service';
     IntegrationsModule,
     LinksModule,
   ],
+  // Controllers with literal sub paths (templates, executions) are registered before
+  // WorkflowsController so GET /automations/executions is not parsed as a workflow id.
   controllers: [
     WorkflowTemplatesController,
-    WorkflowsController,
     ExecutionsController,
+    WorkflowsController,
     WebhookTriggerController,
   ],
   providers: [

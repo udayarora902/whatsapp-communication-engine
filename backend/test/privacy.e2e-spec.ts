@@ -260,6 +260,7 @@ describe('Privacy (e2e)', () => {
         .set(owner.headers)
         .expect(200);
       expect(status.body.status).toBe('COMPLETED');
+      await t.http().post(`/api/v1/contacts/${contact.id}/restore`).set(owner.headers).expect(404);
     });
 
     it('is idempotent on re-run and on a new request', async () => {

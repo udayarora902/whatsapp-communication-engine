@@ -16,6 +16,7 @@ A guided tour of `backend/`. Each section says what the folder owns, the entry p
 | `src/modules/domain-modules.ts` | The single registry of domain modules for both processes |
 | `scripts/check-file-lines.mjs` | Enforces the 300 line rule |
 | `scripts/test-e2e-db.sh` | Runs an e2e suite against an isolated database and Redis namespace |
+| `scripts/rehearsal/` | Business day rehearsal: drives the real API and worker over HTTP through the MOCK provider (see its README) |
 | `test/utils/test-app.ts` | `TestApp` helper: boots the app, resets the database, registers tenants, creates mock channels |
 
 ## `src/config`

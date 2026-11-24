@@ -79,6 +79,22 @@ export function templateVariableNames(variables: unknown, fallback: VariableMapp
   return Object.keys(fallback).filter((key) => !key.includes('.'));
 }
 
+// Body placeholders a stored template expects. The mapping keys are only a last resort for rows
+// without stored variables or components; otherwise a template whose body has no placeholders,
+// such as an A/B variant inheriting the campaign mapping, would be sent surplus parameters.
+function bodyVariableNames(components: unknown, variables: unknown, mapping: VariableMapping) {
+  const declared = templateVariableNames(variables, {});
+  if (declared.length > 0) {
+    return declared;
+  }
+  const body = findComponent(components, 'BODY');
+  if (body) {
+    const names = Array.from(body.text?.matchAll(/{{\s*([a-zA-Z0-9_]+)\s*}}/g) ?? [], (m) => m[1]);
+    return positional(names);
+  }
+  return templateVariableNames(variables, mapping);
+}
+
 // Header text placeholders read the mapping entry header.<name>; button url placeholders read
 // button.<index>.<name>. Both live in the same flat mapping as body variables.
 function headerTextNames(variables: unknown): string[] {
@@ -155,7 +171,7 @@ export function buildTemplateComponents(input: {
       })),
     });
   }
-  const names = templateVariableNames(input.variables, input.mapping);
+  const names = bodyVariableNames(input.components, input.variables, input.mapping);
   if (names.length > 0) {
     out.push({
       type: 'body',
@@ -190,7 +206,7 @@ export function renderBodyPreview(
   if (!body?.text) {
     return null;
   }
-  const names = templateVariableNames(variables, mapping);
+  const names = bodyVariableNames(components, variables, mapping);
   return body.text.replace(/{{\s*([a-zA-Z0-9_.]+)\s*}}/g, (match, token: string) => {
     const index = Number.parseInt(token, 10);
     if (Number.isInteger(index) && index >= 1 && index <= names.length) {

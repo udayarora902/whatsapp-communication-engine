@@ -129,6 +129,39 @@ describe('campaign rendering', () => {
     expect(components).toEqual([]);
   });
 
+  it('sends no body parameters for a template whose body has no placeholders', () => {
+    // An A/B variant without its own mapping inherits the campaign mapping written for another
+    // template; the stored body decides which parameters are sent, not the mapping keys.
+    const components = buildTemplateComponents({
+      components: [
+        { type: 'BODY', text: 'Did your order arrive on time?' },
+        { type: 'BUTTONS', buttons: [{ type: 'QUICK_REPLY', text: 'Yes' }] },
+      ],
+      variables: [],
+      rendered: { 1: 'Asha', 'button.0.1': 'https://shop.example.com' },
+      mapping: { 1: '{{customer.first_name}}', 'button.0.1': 'https://shop.example.com' },
+    });
+    expect(components).toEqual([]);
+  });
+
+  it('reads body placeholders from the components when variables were not stored', () => {
+    const components = buildTemplateComponents({
+      components: [{ type: 'BODY', text: 'Hi {{2}} and {{1}}' }],
+      variables: [],
+      rendered: { 1: 'one', 2: 'two', extra: 'x' },
+      mapping: { 1: 'a', 2: 'b', extra: 'c' },
+    });
+    expect(components).toEqual([
+      {
+        type: 'body',
+        parameters: [
+          { type: 'text', value: 'one' },
+          { type: 'text', value: 'two' },
+        ],
+      },
+    ]);
+  });
+
   it('previews the body with positional and named placeholders replaced', () => {
     const body = renderBodyPreview(
       [{ type: 'BODY', text: 'Hi {{1}}, your code is {{2}}. {{unknown}}' }],

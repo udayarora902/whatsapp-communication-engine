@@ -206,6 +206,12 @@ describe('Automation (e2e)', () => {
       .expect(200);
     expect(detail.body.status).toBe('CANCELLED');
     expect(detail.body.steps).toHaveLength(4);
+    const listed = await t
+      .http()
+      .get(`/api/v1/automations/executions?workflowId=${workflowId}&contactId=${c.id}`)
+      .set(tenant.headers)
+      .expect(200);
+    expect(listed.body.items.map((e: { id: string }) => e.id)).toEqual([execution.id]);
   });
 
   it('supports manual api triggers and signed webhooks', async () => {

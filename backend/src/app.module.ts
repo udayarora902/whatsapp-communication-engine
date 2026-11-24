@@ -3,10 +3,12 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+// Evaluated before every other local module: requiring @prisma/client loads .env into process.env,
+// which would otherwise shadow .env.test values when NODE_ENV is test.
+import { AppConfigModule } from './config/config.module';
 import { AuthGuard } from './common/guards/auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { EventsModule } from './common/events/events.module';
-import { AppConfigModule } from './config/config.module';
 import { CryptoModule } from './infra/crypto/crypto.module';
 import { HttpModule } from './infra/http/http.module';
 import { LoggerModule } from './infra/logging/logger.module';
@@ -42,7 +44,11 @@ import { UsersModule } from './modules/users/users.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
         throttlers: [
-          { name: 'default', ttl: 60000, limit: Number(process.env.THROTTLE_LIMIT_PER_MINUTE ?? 300) },
+          {
+            name: 'default',
+            ttl: 60000,
+            limit: Number(process.env.THROTTLE_LIMIT_PER_MINUTE ?? 300),
+          },
         ],
         skipIf: () => config.get<string>('env') === 'test',
       }),

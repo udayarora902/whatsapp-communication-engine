@@ -127,9 +127,27 @@ describe('MessagingService.enqueue', () => {
   });
 
   it('rejects free form messages outside the service window', async () => {
-    const { service } = build({ lastInboundAt: null });
+    const { service, prisma } = build({ lastInboundAt: null });
+    prisma.conversation.findFirst.mockResolvedValue({
+      lastInboundAt: new Date(Date.now() - 25 * 60 * 60 * 1000),
+    });
     await expect(service.enqueue({ ...base, phoneE164: '+919876543210' })).rejects.toMatchObject({
       code: 'SERVICE_WINDOW_CLOSED',
     });
+  });
+
+  it('uses the latest inbound message of the pair when a resolved thread was replaced', async () => {
+    // Sending after the customer's conversation was resolved opens a new conversation that has
+    // no inbound message yet; the customer wrote an hour ago, so the window is still open.
+    const { service, prisma } = build({ lastInboundAt: null });
+    prisma.conversation.findFirst.mockResolvedValue({
+      lastInboundAt: new Date(Date.now() - 60 * 60 * 1000),
+    });
+    await expect(service.enqueue({ ...base, phoneE164: '+919876543210' })).resolves.toBeDefined();
+    expect(prisma.conversation.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ channelId: 'chan-1', contactId: 'contact-1' }),
+      }),
+    );
   });
 });

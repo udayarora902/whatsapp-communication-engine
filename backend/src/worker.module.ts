@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
-import { EventsModule } from './common/events/events.module';
+// Evaluated before every other local module: requiring @prisma/client loads .env into process.env,
+// which would otherwise shadow .env.test values when NODE_ENV is test.
 import { AppConfigModule } from './config/config.module';
+import { EventsModule } from './common/events/events.module';
 import { CryptoModule } from './infra/crypto/crypto.module';
 import { HttpModule } from './infra/http/http.module';
 import { LoggerModule } from './infra/logging/logger.module';

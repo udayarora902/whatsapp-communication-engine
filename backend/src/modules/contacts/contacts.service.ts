@@ -243,8 +243,10 @@ export class ContactsService implements ContactLookupPort {
   }
 
   async restore(organizationId: string, contactId: string): Promise<Contact> {
+    // Erasure is irreversible, so an erased contact is not found here rather than brought back as
+    // an anonymized placeholder in lists and segments.
     const contact = await this.prisma.contact.findFirst({
-      where: { id: contactId, organizationId },
+      where: { id: contactId, organizationId, erasedAt: null },
     });
     if (!contact) {
       throw new NotFoundDomainError('Contact', contactId);
