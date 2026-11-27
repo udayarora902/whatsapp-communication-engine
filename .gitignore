@@ -10,3 +10,9 @@ coverage/
 /backend/sbom-licenses.json
 /backend/scripts/rehearsal/.logs/
 /backend/scripts/rehearsal/.storage/
+/frontend/.next/
+/frontend/playwright-report/
+/frontend/test-results/
+/frontend/next-env.d.ts
+*.tsbuildinfo
+/frontend/.next-e2e-*/
