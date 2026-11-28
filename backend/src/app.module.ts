@@ -17,7 +17,7 @@ import { PrismaModule } from './infra/prisma/prisma.module';
 import { QueueModule } from './infra/queue/queue.module';
 import { RedisModule } from './infra/redis/redis.module';
 import { StorageModule } from './infra/storage/storage.module';
-import { DOMAIN_MODULES } from './modules/domain-modules';
+import { DOMAIN_MODULES, WORKER_MODULES } from './modules/domain-modules';
 import { ApiKeysModule } from './modules/api-keys/api-keys.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -62,6 +62,9 @@ import { UsersModule } from './modules/users/users.module';
     ApiKeysModule,
     HealthModule,
     ...DOMAIN_MODULES,
+    // Single process mode for small or free hosting tiers that do not offer background workers.
+    // Processors and crons then run inside the API; crons still take distributed locks.
+    ...(process.env.EMBED_WORKER === 'true' ? WORKER_MODULES : []),
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

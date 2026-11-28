@@ -1,0 +1,76 @@
+# Render Blueprint for a zero cost staging environment.
+# The API runs with EMBED_WORKER=true because the free plan has no background workers.
+# Postgres (Supabase), Redis (Redis Cloud) and storage (Cloudflare R2) are external free tiers;
+# their connection values are entered in the Render dashboard (sync: false), never committed.
+services:
+  - type: web
+    name: whatsapp-communication-engine-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    # Free plans have no pre deploy step, so migrations run before the server starts.
+    dockerCommand: sh -c "node node_modules/prisma/build/index.js migrate deploy && node dist/main.js"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: EMBED_WORKER
+        value: 'true'
+      - key: WORKER_CONCURRENCY
+        value: '2'
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: IP_HASH_SALT
+        generateValue: true
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: META_WEBHOOK_VERIFY_TOKEN
+        generateValue: true
+      - key: APP_URL
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ACCESS_KEY
+        sync: false
+      - key: S3_SECRET_KEY
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+  - type: web
+    name: whatsapp-communication-engine-web
+    runtime: node
+    plan: free
+    rootDir: frontend
+    buildCommand: corepack enable && pnpm install --frozen-lockfile && pnpm build
+    startCommand: pnpm start --port $PORT
+    envVars:
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: API_INTERNAL_URL
+        sync: false

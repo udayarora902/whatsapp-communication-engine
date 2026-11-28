@@ -68,6 +68,17 @@ Export or erase a contact with `POST /api/v1/privacy/contacts/:id/export` or `/e
 
 On a database that provides the extension (Supabase): `DATABASE_URL=... EMBEDDING_DIMENSIONS=1536 pnpm db:enable-pgvector`, then `VECTOR_STORE=pgvector` and restart. Details in `backend/scripts/pgvector/README.md`.
 
+## OCR for scanned PDFs
+
+Knowledge base PDFs without a text layer fail with `EXTRACTION_FAILED` and reason `empty`. To OCR them, install poppler and tesseract on every worker host and set `OCR_ENABLED=true`:
+
+```
+brew install tesseract poppler                 # macOS
+apt install tesseract-ocr poppler-utils        # Debian and Ubuntu
+```
+
+Availability is checked once at startup and logged by `PdfOcr`; restart after installing. With OCR enabled but a binary missing, scanned PDFs fail with reason `ocr_unavailable`. OCR reads at most 20 pages at 200 dpi in English within 120 seconds, running one tesseract process at a time in a temporary directory that is always removed.
+
 ## Time zones
 
 Every database must run in UTC (`ALTER DATABASE <name> SET timezone TO 'UTC'`). Supabase and RDS default to UTC; local Homebrew Postgres does not.
@@ -81,6 +92,10 @@ Every database must run in UTC (`ALTER DATABASE <name> SET timezone TO 'UTC'`). 
 ## Backups and restore
 
 Managed database backups (daily, 7 day retention minimum). Restore drill: restore to a scratch database, run `pnpm prisma:deploy` to confirm migration state, run the e2e suite against it.
+
+## Staging on free tiers
+
+See `backend/deploy/staging/README.md` and the root `render.yaml`. The API runs with `EMBED_WORKER=true` there because free plans have no background workers.
 
 ## Deployment checklist
 
