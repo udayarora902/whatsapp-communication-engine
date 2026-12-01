@@ -3,14 +3,13 @@ import { CampaignRecipient, CampaignVariant, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../infra/prisma/prisma.service';
 import { CampaignWithRefs } from '../campaigns.service';
 import { CampaignAudienceService } from '../campaign-audience.service';
-import { CampaignMessageService } from '../campaign-message.service';
+import { CampaignMessageService, ResolvedCampaignMedia } from '../campaign-message.service';
 import { RenderedVariables, VariableMapping } from '../campaign-rendering';
 import { variantMapping } from './campaign-ab-config.service';
 import { isHoldoutReleased, readAbConfig } from './campaign-ab.types';
 
-export interface SendContent {
+export interface SendContent extends ResolvedCampaignMedia {
   campaign: CampaignWithRefs;
-  mediaUrl: string | null;
 }
 
 export interface RecipientSendPlan extends SendContent {
@@ -36,10 +35,7 @@ export class CampaignVariantContentService {
   ) {}
 
   async prepare(campaign: CampaignWithRefs): Promise<BatchSendContext> {
-    const base: SendContent = {
-      campaign,
-      mediaUrl: await this.messages.resolveMediaUrl(campaign),
-    };
+    const base: SendContent = { campaign, ...(await this.messages.resolveMedia(campaign)) };
     const config = readAbConfig(campaign.abTest);
     const variants = config
       ? await this.prisma.campaignVariant.findMany({ where: { campaignId: campaign.id } })
@@ -116,7 +112,7 @@ export class CampaignVariantContentService {
           campaign.variableMapping) as Prisma.JsonValue,
         mediaKey: variant.mediaKey ?? campaign.mediaKey,
       };
-      out.set(variant.key, { campaign: view, mediaUrl: await this.messages.resolveMediaUrl(view) });
+      out.set(variant.key, { campaign: view, ...(await this.messages.resolveMedia(view)) });
     }
     return out;
   }

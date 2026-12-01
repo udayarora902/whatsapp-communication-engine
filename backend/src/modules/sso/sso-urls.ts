@@ -27,6 +27,14 @@ export class SsoUrls {
     return `${this.apiBase}/saml/${connectionId}/acs`;
   }
 
+  samlSloUrl(connectionId: string): string {
+    return `${this.apiBase}/saml/${connectionId}/slo`;
+  }
+
+  frontendLoggedOut(params: Record<string, string>): string {
+    return `${this.frontendUrl}/sso/logged-out?${new URLSearchParams(params).toString()}`;
+  }
+
   frontendComplete(params: Record<string, string>): string {
     return `${this.frontendUrl}/sso/complete?${new URLSearchParams(params).toString()}`;
   }

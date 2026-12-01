@@ -70,13 +70,20 @@ export function buildAuthnRequest(input: AuthnRequestInput): AuthnRequestResult 
   return { requestId, xml, redirectUrl };
 }
 
-export function buildSpMetadata(endpoints: SpEndpoints): string {
+// SingleLogoutService is listed only when the connection has an IdP logout URL. Schema order puts
+// it before NameIDFormat and AssertionConsumerService.
+export function buildSpMetadata(endpoints: SpEndpoints & { sloUrl?: string }): string {
+  const slo = endpoints.sloUrl
+    ? '<md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"' +
+      ` Location="${escapeXml(endpoints.sloUrl)}"/>`
+    : '';
   return (
     '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"' +
     ` entityID="${escapeXml(endpoints.spEntityId)}">` +
     '<md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true"' +
     ' protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">' +
+    slo +
     '<md:NameIDFormat>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</md:NameIDFormat>' +
     '<md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"' +
     ` Location="${escapeXml(endpoints.acsUrl)}" index="0" isDefault="true"/>` +

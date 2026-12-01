@@ -11,7 +11,8 @@ export type SamlFailure =
   | 'NOT_YET_VALID'
   | 'EXPIRED'
   | 'SUBJECT_MISSING'
-  | 'EMAIL_MISSING';
+  | 'EMAIL_MISSING'
+  | 'CERTIFICATE_EXPIRED';
 
 // Pure validation failures. The login service maps them to a DomainError; the reason is safe to
 // show and to audit because it never contains assertion content.

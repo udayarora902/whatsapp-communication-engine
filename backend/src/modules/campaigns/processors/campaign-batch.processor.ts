@@ -150,6 +150,7 @@ export class CampaignBatchProcessor extends WorkerHost {
           idempotencyKey: `campaign:${campaign.id}:${recipient.contactId}`,
           senderType: ActorType.SYSTEM,
           mediaUrl: plan.mediaUrl,
+          cardMediaUrls: plan.cardMediaUrls,
         },
       );
       const input = campaign.trackLinks

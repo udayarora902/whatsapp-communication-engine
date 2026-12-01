@@ -4,11 +4,13 @@ import { ChannelsModule } from '../channels/channels.module';
 import { ContactsModule } from '../contacts/contacts.module';
 import { TemplatesModule } from '../templates/templates.module';
 import { WhatsAppFlowsCoreModule } from '../whatsapp-flows/core/whatsapp-flows-core.module';
+import { AdAttributionService } from './ad-attribution.service';
 import { AdReferralService } from './ad-referral.service';
 import { AdReferralsController } from './ad-referrals.controller';
 import { ChannelRateLimiterService } from './channel-rate-limiter.service';
 import { ConversationsCoreService } from './conversations-core.service';
 import { InboundMessageHandler } from './inbound-message.handler';
+import { AdConversionListener } from './listeners/ad-conversion.listener';
 import { MediaDownloadHandler } from './media-download.handler';
 import { MediaController } from './media.controller';
 import { MediaService } from './media.service';
@@ -48,6 +50,8 @@ import { WebhooksController } from './webhooks.controller';
     RichContentResolver,
     TemplateSendPreparer,
     AdReferralService,
+    AdAttributionService,
+    AdConversionListener,
   ],
   exports: [
     MessagingService,

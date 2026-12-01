@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 
 export class CreateClientOrganizationDto {
   @ApiProperty()
@@ -26,4 +27,11 @@ export class DetachClientDto {
   @IsOptional()
   @IsUUID()
   newOwnerUserId?: string;
+}
+
+export class AgencyBillingQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ example: '2026-12', description: 'UTC calendar month. Default current' })
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: 'period must be formatted as YYYY-MM' })
+  period?: string;
 }

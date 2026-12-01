@@ -19,7 +19,8 @@ export interface SamlValidationContext {
   idpEntityId: string;
   spEntityId: string;
   acsUrl: string;
-  key: KeyObject;
+  // One trusted key, or every unexpired key of the connection during a certificate rollover.
+  key: KeyObject | KeyObject[];
   wantAssertionsSigned: boolean;
   emailAttribute?: string;
   nowMs?: number;

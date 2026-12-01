@@ -158,6 +158,18 @@ const DESCRIPTIONS: Record<string, { description: string; example: Record<string
       ctwaClid: 'ARAkLkA8rmlFeiCktEJQ',
     },
   },
+  [EVENTS.AD_CONVERSION]: {
+    description:
+      'An order was credited to the Click to WhatsApp ad that most recently started a conversation with the buyer.',
+    example: {
+      sourceId: '120210000000000001',
+      conversationId: IDS.conversation,
+      contactId: IDS.contact,
+      orderId: '5012345678901',
+      revenueMinor: 149950,
+      currency: 'INR',
+    },
+  },
 };
 
 export function envelopeExample(type: string, data: Record<string, unknown>) {

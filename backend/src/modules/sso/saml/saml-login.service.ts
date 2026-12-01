@@ -7,7 +7,7 @@ import { randomUrlToken } from '../oidc/pkce';
 import { DecodedConnection, SamlConfig } from '../sso-config';
 import { ssoErrors } from '../sso.errors';
 import { SsoUrls } from '../sso-urls';
-import { parseIdpKey } from './idp-certificate';
+import { activeIdpKeys, idpCertificatesOf } from './idp-certificate';
 import { SamlValidationError } from './saml-errors';
 import { buildAuthnRequest, buildSpMetadata } from './saml-request';
 import { MAX_SAML_RESPONSE_BYTES, validateSamlResponse } from './saml-response';
@@ -37,7 +37,10 @@ export class SamlLoginService {
     if (!found || found.config.protocol !== 'SAML') {
       throw ssoErrors.notConfigured();
     }
-    return buildSpMetadata(this.endpoints(connectionId));
+    return buildSpMetadata({
+      ...this.endpoints(connectionId),
+      sloUrl: found.config.idpSloUrl ? this.urls.samlSloUrl(connectionId) : undefined,
+    });
   }
 
   // SP initiated login. The request ID is remembered for ten minutes so the response must answer
@@ -73,12 +76,16 @@ export class SamlLoginService {
     ) {
       throw ssoErrors.samlInvalid('MALFORMED');
     }
+    const keys = activeIdpKeys(idpCertificatesOf(config));
+    if (keys.length === 0) {
+      throw ssoErrors.samlInvalid('CERTIFICATE_EXPIRED');
+    }
     let result;
     try {
       result = validateSamlResponse(Buffer.from(encoded, 'base64').toString('utf8'), {
         ...this.endpoints(connectionId),
         idpEntityId: config.idpEntityId,
-        key: parseIdpKey(config.idpCertificate).key,
+        key: keys,
         wantAssertionsSigned: config.wantAssertionsSigned,
         emailAttribute: config.emailAttribute,
       });

@@ -21,9 +21,15 @@ import {
   renderVariables,
   templateHasMediaHeader,
 } from './campaign-rendering';
+import { carouselHeaderKeys } from './campaign-carousel';
 import { PreviewCampaignDto, TestSendCampaignDto } from './dto/campaign-actions.dto';
 
 const MEDIA_URL_TTL_SECONDS = 24 * 60 * 60;
+
+export interface ResolvedCampaignMedia {
+  mediaUrl: string | null;
+  cardMediaUrls: Record<number, string>;
+}
 
 export interface RecipientLike {
   contactId?: string;
@@ -52,6 +58,7 @@ export class CampaignMessageService {
       senderType: ActorType;
       senderUserId?: string;
       mediaUrl?: string | null;
+      cardMediaUrls?: Record<number, string>;
     },
   ): SendMessageInput {
     const mapping = (campaign.variableMapping ?? {}) as VariableMapping;
@@ -80,6 +87,7 @@ export class CampaignMessageService {
             rendered: recipient.variables,
             mapping,
             mediaUrl: options.mediaUrl,
+            cardMediaUrls: options.cardMediaUrls,
           }),
         },
       };
@@ -90,17 +98,29 @@ export class CampaignMessageService {
     return { ...base, type: 'TEXT', text: buildTextBody(recipient.variables) };
   }
 
-  // Providers fetch header media by URL, so the tenant scoped storage key is turned into a signed
-  // link once per batch. The long expiry covers queue backlog and provider retries.
-  async resolveMediaUrl(campaign: CampaignWithRefs): Promise<string | null> {
-    if (!campaign.mediaKey || !campaign.template) {
-      return null;
+  // Providers fetch header media by URL, so tenant scoped storage keys (the campaign header and
+  // the carousel card headers) are turned into signed links once per batch. The long expiry
+  // covers queue backlog and provider retries.
+  async resolveMedia(campaign: CampaignWithRefs): Promise<ResolvedCampaignMedia> {
+    const template = campaign.template;
+    if (!template) {
+      return { mediaUrl: null, cardMediaUrls: {} };
     }
-    if (!templateHasMediaHeader(campaign.template.components)) {
-      return null;
+    let mediaUrl: string | null = null;
+    if (campaign.mediaKey && templateHasMediaHeader(template.components)) {
+      mediaUrl = await this.sign(campaign.organizationId, campaign.mediaKey);
     }
-    this.storage.assertTenantKey(campaign.organizationId, campaign.mediaKey);
-    return this.storage.getSignedUrl(campaign.mediaKey, MEDIA_URL_TTL_SECONDS);
+    const mapping = (campaign.variableMapping ?? {}) as Record<string, unknown>;
+    const cardMediaUrls: Record<number, string> = {};
+    for (const [card, key] of carouselHeaderKeys(template.components, mapping)) {
+      cardMediaUrls[card] = await this.sign(campaign.organizationId, key);
+    }
+    return { mediaUrl, cardMediaUrls };
+  }
+
+  private sign(organizationId: string, key: string): Promise<string> {
+    this.storage.assertTenantKey(organizationId, key);
+    return this.storage.getSignedUrl(key, MEDIA_URL_TTL_SECONDS);
   }
 
   async preview(organizationId: string, id: string, dto: PreviewCampaignDto) {
@@ -154,7 +174,7 @@ export class CampaignMessageService {
         idempotencyKey: `campaign-test:${campaign.id}:${randomUUID()}`,
         senderType: principal.actorType,
         senderUserId: principal.userId,
-        mediaUrl: await this.resolveMediaUrl(campaign),
+        ...(await this.resolveMedia(campaign)),
       },
     );
     const message = await this.messaging.enqueue(input);

@@ -33,11 +33,12 @@ model Conversation {
   createdAt               DateTime           @default(now())
   updatedAt               DateTime           @updatedAt
 
-  messages    Message[]
-  assignments ConversationAssignment[]
-  notes       ConversationNote[]
-  labels      ConversationLabelAssignment[]
-  aiRuns      AiRun[]
+  messages      Message[]
+  assignments   ConversationAssignment[]
+  notes         ConversationNote[]
+  labels        ConversationLabelAssignment[]
+  aiRuns        AiRun[]
+  adConversions AdConversion[]
 
   @@index([organizationId, status, lastMessageAt])
   @@index([organizationId, assigneeId, status])
@@ -48,6 +49,26 @@ model Conversation {
   @@index([status, slaDueAt])
   @@index([status, resolutionDueAt])
   @@map("conversations")
+}
+
+// An order credited to the Click to WhatsApp ad that most recently started a conversation with the
+// buyer. One row per order and organization, so redelivered order events never double count.
+model AdConversion {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @db.Uuid
+  sourceId       String
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  contactId      String       @db.Uuid
+  orderId        String
+  revenueMinor   Int
+  currency       String?
+  createdAt      DateTime     @default(now())
+
+  @@unique([organizationId, orderId])
+  @@index([organizationId, sourceId, createdAt])
+  @@index([conversationId])
+  @@map("ad_conversions")
 }
 
 enum ConversationStatus {

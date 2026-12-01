@@ -130,6 +130,8 @@ export function buildDocx(text) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   writeFileSync(join(here, 'sample.pdf'), buildPdf(PDF_TEXT));
   writeFileSync(join(here, 'encrypted.pdf'), buildEncryptedPdf(PDF_TEXT));
+  // A page without a text layer, standing in for a scanned document.
+  writeFileSync(join(here, 'blank.pdf'), buildPdf(''));
   writeFileSync(join(here, 'sample.docx'), buildDocx(DOCX_TEXT));
   writeFileSync(
     join(here, 'corrupt.pdf'),

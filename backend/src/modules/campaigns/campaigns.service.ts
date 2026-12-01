@@ -7,6 +7,7 @@ import { PrismaService } from '../../infra/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CampaignAbConfigService, PreparedAbTest } from './ab/campaign-ab-config.service';
 import { CampaignAudience } from './campaigns.contracts';
+import { assertCardHeaderKeys } from './campaign-carousel';
 import { CampaignRefsService } from './campaign-refs.service';
 import { assertDeletable, assertEditable } from './campaign-state-machine';
 import { computeStats, readStats } from './campaign-stats';
@@ -49,6 +50,7 @@ export class CampaignsService {
     dto: CreateCampaignDto,
     options: CreateCampaignOptions = {},
   ) {
+    assertCardHeaderKeys(organizationId, dto.variableMapping);
     const channel = await this.refs.assertChannel(organizationId, dto.channelId);
     if (dto.templateId) {
       await this.refs.assertTemplate(organizationId, dto.channelId, dto.templateId);
@@ -104,6 +106,7 @@ export class CampaignsService {
   ) {
     const existing = await this.findOrThrow(organizationId, id);
     assertEditable(existing.status);
+    assertCardHeaderKeys(organizationId, dto.variableMapping);
     const channelId = dto.channelId ?? existing.channelId;
     if (dto.channelId && dto.channelId !== existing.channelId) {
       await this.refs.assertChannel(organizationId, dto.channelId);

@@ -27,6 +27,17 @@ export function readAttributionSettings(settings: unknown): AttributionSettings 
   return { clickWindowDays, model: 'last_click' };
 }
 
+export const DEFAULT_AD_WINDOW_DAYS = 7;
+
+// settings.attribution.adWindowDays bounds how old a Click to WhatsApp conversation may be when an
+// order arrives. It is separate from the click window because ad and link journeys differ in length.
+export function readAdWindowDays(settings: unknown): number {
+  const raw = Number(asRecord(asRecord(settings).attribution).adWindowDays);
+  return Number.isFinite(raw) && raw > 0
+    ? Math.min(Math.floor(raw), MAX_CLICK_WINDOW_DAYS) || 1
+    : DEFAULT_AD_WINDOW_DAYS;
+}
+
 export function attributionWindow(orderAt: Date, days: number): { from: Date; to: Date } {
   return { from: new Date(orderAt.getTime() - days * DAY_MS), to: orderAt };
 }

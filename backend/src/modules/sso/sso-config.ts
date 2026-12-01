@@ -26,7 +26,13 @@ export interface SamlConfig extends SsoCommonConfig {
   protocol: 'SAML';
   idpEntityId: string;
   idpSsoUrl: string;
+  // First trusted certificate, kept for connections written before certificate rollover.
   idpCertificate: string;
+  // Every trusted certificate, idpCertificate included. A signature verifying against any
+  // unexpired one is accepted, which lets an IdP roll its signing key without downtime.
+  idpCertificates?: string[];
+  // IdP SingleLogoutService endpoint (HTTP-Redirect binding). Enables SP initiated logout.
+  idpSloUrl?: string;
   wantAssertionsSigned: boolean;
   emailAttribute?: string;
 }

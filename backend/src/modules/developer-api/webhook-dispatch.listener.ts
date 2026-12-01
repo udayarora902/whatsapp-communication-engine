@@ -28,6 +28,7 @@ export class WebhookDispatchListener {
   @OnEvent(EVENTS.CAMPAIGN_AB_WINNER_SELECTED, { async: true, promisify: true })
   @OnEvent(EVENTS.WHATSAPP_FLOW_COMPLETED, { async: true, promisify: true })
   @OnEvent(EVENTS.CONVERSATION_AD_REFERRAL, { async: true, promisify: true })
+  @OnEvent(EVENTS.AD_CONVERSION, { async: true, promisify: true })
   async handle(event: DomainEvent): Promise<void> {
     if (!event?.organizationId || !event.name) {
       return;
@@ -66,4 +67,5 @@ export const DISPATCHED_EVENTS = [
   EVENTS.CAMPAIGN_AB_WINNER_SELECTED,
   EVENTS.WHATSAPP_FLOW_COMPLETED,
   EVENTS.CONVERSATION_AD_REFERRAL,
+  EVENTS.AD_CONVERSION,
 ];

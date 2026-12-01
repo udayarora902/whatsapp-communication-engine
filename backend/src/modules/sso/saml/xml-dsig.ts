@@ -121,10 +121,16 @@ function parseSignature(signed: XmlElement): ParsedSignature {
   };
 }
 
-// Verifies the enveloped signature of element with the configured key. KeyInfo in the document is
-// ignored on purpose: trusting an embedded certificate would let anyone sign.
-export function verifyEnvelopedSignature(element: XmlElement, key: KeyObject): void {
-  assertSigningKey(key);
+// Verifies the enveloped signature of element with the configured key, or with any key of a list
+// during a certificate rollover. The structure and digest checks do not depend on the key, so
+// only the final RSA verification is tried per key. KeyInfo in the document is ignored on
+// purpose: trusting an embedded certificate would let anyone sign.
+export function verifyEnvelopedSignature(element: XmlElement, keys: KeyObject | KeyObject[]): void {
+  const candidates = Array.isArray(keys) ? keys : [keys];
+  if (candidates.length === 0) {
+    throw new SignatureInvalidError('No trusted identity provider key is available');
+  }
+  candidates.forEach(assertSigningKey);
   const parsed = parseSignature(element);
   const canonical = canonicalize(element, {
     exclude: parsed.signature,
@@ -134,11 +140,11 @@ export function verifyEnvelopedSignature(element: XmlElement, key: KeyObject): v
   if (parsed.digest.length !== actual.length || !timingSafeEqual(parsed.digest, actual)) {
     throw new SignatureInvalidError('Digest mismatch: the signed content was modified');
   }
-  const signedInfo = canonicalize(parsed.signedInfo, {
-    inclusivePrefixes: parsed.signedInfoPrefixes,
-  });
-  const ok = verify('RSA-SHA256', Buffer.from(signedInfo, 'utf8'), key, parsed.signatureValue);
-  if (!ok) {
+  const signedInfo = Buffer.from(
+    canonicalize(parsed.signedInfo, { inclusivePrefixes: parsed.signedInfoPrefixes }),
+    'utf8',
+  );
+  if (!candidates.some((key) => verify('RSA-SHA256', signedInfo, key, parsed.signatureValue))) {
     throw new SignatureInvalidError('SignatureValue does not verify');
   }
 }

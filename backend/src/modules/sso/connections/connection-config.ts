@@ -7,7 +7,12 @@ import {
   UpdateSamlSettingsDto,
   UpdateSsoConnectionDto,
 } from '../dto/sso-connections.dto';
-import { parseIdpKey } from '../saml/idp-certificate';
+import {
+  idpCertificatesOf,
+  isExpired,
+  parseIdpKey,
+  summarizeCertificates,
+} from '../saml/idp-certificate';
 import { OidcConfig, SamlConfig, SsoConfig } from '../sso-config';
 import { ssoErrors } from '../sso.errors';
 import { SsoUrls } from '../sso-urls';
@@ -59,14 +64,34 @@ function assertIssuer(issuer: string, allowHttp: boolean): string {
 }
 
 function assertCertificate(pem: string): string {
+  let parsed;
   try {
-    parseIdpKey(pem);
+    parsed = parseIdpKey(pem);
   } catch {
     throw ssoErrors.configInvalid(
       'The IdP certificate must be an RSA certificate of 2048 bits or more',
     );
   }
+  if (isExpired(parsed)) {
+    throw ssoErrors.configInvalid(
+      `The IdP certificate ${parsed.fingerprint.slice(0, 16)} has expired`,
+    );
+  }
   return pem.trim();
+}
+
+// idpCertificates replaces the trusted set; a lone idpCertificate (the older field) replaces it
+// with that one certificate; neither keeps the previous set. Certificates that already expired
+// are rejected when they are supplied, not when they were stored earlier and lapse later.
+function samlCertificates(settings: UpdateSamlSettingsDto, previous: SamlConfig | null): string[] {
+  if (settings.idpCertificates) {
+    const supplied = [settings.idpCertificate ?? '', ...settings.idpCertificates];
+    return idpCertificatesOf({ idpCertificates: supplied }).map(assertCertificate);
+  }
+  if (settings.idpCertificate) {
+    return [assertCertificate(settings.idpCertificate)];
+  }
+  return previous ? idpCertificatesOf(previous) : [];
 }
 
 function buildOidc(settings: UpdateOidcSettingsDto, previous: OidcConfig | null, testEnv: boolean) {
@@ -92,17 +117,19 @@ function buildOidc(settings: UpdateOidcSettingsDto, previous: OidcConfig | null,
 function buildSaml(settings: UpdateSamlSettingsDto, previous: SamlConfig | null) {
   const idpEntityId = settings.idpEntityId ?? previous?.idpEntityId;
   const idpSsoUrl = settings.idpSsoUrl ?? previous?.idpSsoUrl;
-  const idpCertificate = settings.idpCertificate ?? previous?.idpCertificate;
-  if (!idpEntityId || !idpSsoUrl || !idpCertificate) {
+  const certificates = samlCertificates(settings, previous);
+  if (!idpEntityId || !idpSsoUrl || certificates.length === 0) {
     throw ssoErrors.configInvalid(
-      'SAML connections need idpEntityId, idpSsoUrl and idpCertificate',
+      'SAML connections need idpEntityId, idpSsoUrl and idpCertificate or idpCertificates',
     );
   }
   return {
     protocol: 'SAML' as const,
     idpEntityId,
     idpSsoUrl,
-    idpCertificate: assertCertificate(idpCertificate),
+    idpCertificate: certificates[0],
+    idpCertificates: certificates,
+    idpSloUrl: settings.idpSloUrl ?? previous?.idpSloUrl,
     wantAssertionsSigned: settings.wantAssertionsSigned ?? previous?.wantAssertionsSigned ?? true,
     emailAttribute: settings.emailAttribute ?? previous?.emailAttribute,
   };
@@ -169,6 +196,7 @@ export function toView(connection: SsoConnection, config: SsoConfig, urls: SsoUr
   if (config.protocol === 'OIDC') {
     return {
       ...base,
+      warnings: [] as string[],
       oidc: {
         issuer: config.issuer,
         clientId: config.clientId,
@@ -178,16 +206,21 @@ export function toView(connection: SsoConnection, config: SsoConfig, urls: SsoUr
       },
     };
   }
+  const { certificates, warnings } = summarizeCertificates(idpCertificatesOf(config));
   return {
     ...base,
+    warnings,
     saml: {
       idpEntityId: config.idpEntityId,
       idpSsoUrl: config.idpSsoUrl,
+      idpSloUrl: config.idpSloUrl ?? null,
       wantAssertionsSigned: config.wantAssertionsSigned,
       emailAttribute: config.emailAttribute ?? null,
-      certificateFingerprint: parseIdpKey(config.idpCertificate).fingerprint,
+      certificateFingerprint: certificates[0]?.fingerprint ?? null,
+      certificates,
       spEntityId: urls.samlSpEntityId(connection.id),
       acsUrl: urls.samlAcsUrl(connection.id),
+      sloUrl: config.idpSloUrl ? urls.samlSloUrl(connection.id) : null,
       metadataUrl: urls.samlSpEntityId(connection.id),
     },
   };

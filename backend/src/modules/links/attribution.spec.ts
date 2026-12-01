@@ -2,6 +2,7 @@ import {
   attributionWindow,
   DEFAULT_CLICK_WINDOW_DAYS,
   pickLastClick,
+  readAdWindowDays,
   readAttributionSettings,
   toMinorUnits,
 } from './attribution';
@@ -78,5 +79,16 @@ describe('toMinorUnits', () => {
     expect(toMinorUnits(0)).toBeNull();
     expect(toMinorUnits(-5)).toBeNull();
     expect(toMinorUnits(1e12)).toBeNull();
+  });
+});
+
+describe('readAdWindowDays', () => {
+  it('defaults to seven days and reads, floors and clamps the ad window', () => {
+    expect(readAdWindowDays(null)).toBe(7);
+    expect(readAdWindowDays({ attribution: { clickWindowDays: 3 } })).toBe(7);
+    expect(readAdWindowDays({ attribution: { adWindowDays: 14.9 } })).toBe(14);
+    expect(readAdWindowDays({ attribution: { adWindowDays: 0.2 } })).toBe(1);
+    expect(readAdWindowDays({ attribution: { adWindowDays: 500 } })).toBe(90);
+    expect(readAdWindowDays({ attribution: { adWindowDays: -1 } })).toBe(7);
   });
 });

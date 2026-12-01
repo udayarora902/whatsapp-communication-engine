@@ -62,10 +62,34 @@ export class SamlSettingsDto {
   @MaxLength(1000)
   idpSsoUrl!: string;
 
-  @ApiProperty({ description: 'PEM certificate (or public key) of the IdP signing key' })
+  @ApiPropertyOptional({
+    description:
+      'PEM certificate (or public key) of the IdP signing key. Give this or idpCertificates',
+  })
+  @IsOptional()
   @IsString()
   @Length(100, 20000)
-  idpCertificate!: string;
+  idpCertificate?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Every trusted IdP signing certificate, for key rollover. Replaces the stored set; a ' +
+      'signature verifying against any unexpired certificate is accepted',
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @IsString({ each: true })
+  @Length(100, 20000, { each: true })
+  idpCertificates?: string[];
+
+  @ApiPropertyOptional({ description: 'IdP SingleLogoutService URL (HTTP-Redirect binding)' })
+  @IsOptional()
+  @IsUrl({ ...URL_OPTIONS, protocols: ['https'] })
+  @MaxLength(1000)
+  idpSloUrl?: string;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()

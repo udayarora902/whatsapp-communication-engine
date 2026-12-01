@@ -17,7 +17,13 @@ export const MAX_PDF_PAGES = 500;
 export const EXTRACTION_TIMEOUT_MS = 30_000;
 
 export type ExtractionFailureReason =
-  'too_large' | 'too_many_pages' | 'encrypted' | 'corrupt' | 'timeout' | 'empty';
+  | 'too_large'
+  | 'too_many_pages'
+  | 'encrypted'
+  | 'corrupt'
+  | 'timeout'
+  | 'empty'
+  | 'ocr_unavailable';
 
 export class ExtractorNotAvailableError extends DomainError {
   constructor(mimeType: string) {

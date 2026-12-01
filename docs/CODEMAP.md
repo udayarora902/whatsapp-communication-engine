@@ -154,7 +154,12 @@ Overview (contacts, conversations, messages, campaigns, agents, AI, automations,
 - **whatsapp-flows:** Flow JSON drafts, the Meta lifecycle (create, asset upload, publish, deprecate, preview), flow tokens, and response capture with attribute mapping. `core/` is shared with messaging so responses are recorded in the worker.
 - **messaging rich content:** ten structured message types validated against Meta limits (`rich-content.validator.ts`), carousel, offer, coupon, catalog and flow template parameters, and Click to WhatsApp ad referrals (`ad-referral.service.ts`).
 - **sso:** OIDC and SAML connections, DNS domain verification, just in time provisioning and enforcement (ADR 0015). **organizations/agency:** client organizations with capped implicit access. **auth/platform-admin-gate.service.ts:** step up MFA and the IP allowlist for operator routes.
-- **load-tests/k6:** hot path scenarios with SLO thresholds; baselines in `load-tests/results/`. **scripts/rehearsal:** a full business day driven over HTTP against the running app.
+- **messaging ad attribution:** `ad-attribution.service.ts` credits `order.created` to the latest Click to WhatsApp ad conversation in the window (`ad_conversions`, event `ad.conversion`), and the referral summary reports conversions and revenue per source (ADR 0016 addendum).
+- **campaigns carousel:** `campaign-carousel.ts` fills carousel card body, url button and header media parameters from `card.{n}.*` mapping keys.
+- **organizations/agency billing:** `agency-billing.service.ts` serves the read only consolidated billing view with grouped queries.
+- **sso rollover and logout:** `saml/idp-certificate.ts` (trusted certificate set, expiry, warnings), `saml/saml-logout.ts` and `saml-logout.service.ts` (SP initiated single logout) (ADR 0015 addendum).
+- **knowledge-base OCR:** `indexing/pdf-ocr.ts` OCRs PDFs without a text layer through pdftoppm and tesseract when `OCR_ENABLED=true`.
+- **load-tests/k6:** hot path scenarios with SLO thresholds; baselines in `load-tests/results/`. **scripts/rehearsal:** a full business day driven over HTTP against the running app, including a Socket.IO check of cross process realtime delivery.
 
 ## Request lifecycle cheat sheet
 

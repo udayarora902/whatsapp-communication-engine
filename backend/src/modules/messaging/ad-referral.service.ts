@@ -4,6 +4,7 @@ import { ValidationDomainError } from '../../common/errors/domain.errors';
 import { DomainEventPublisher } from '../../common/events/domain-event.publisher';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { InboundReferral } from '../channels/providers/provider.interface';
+import { AdAttributionService, AdConversionTotals } from './ad-attribution.service';
 import { MESSAGING_EVENTS } from './messaging.contracts';
 import { utcTimestamp } from './sql-time';
 
@@ -12,7 +13,7 @@ export interface StoredReferral extends InboundReferral {
   receivedAt: string;
 }
 
-export interface AdReferralSourceSummary {
+export interface AdReferralSourceSummary extends AdConversionTotals {
   sourceId: string;
   sourceType: string | null;
   headline: string | null;
@@ -26,13 +27,14 @@ const MAX_RANGE_DAYS = 366;
 const DEFAULT_RANGE_DAYS = 30;
 
 // Click to WhatsApp attribution. The first referral a conversation receives is kept (first touch);
-// later referrals on the same conversation are ignored. Attributing orders to ads is a follow up
-// that can join orders to conversations through contactId and referralSourceId.
+// later referrals on the same conversation are ignored. Orders are credited to ads by
+// AdAttributionService and reported here beside the conversation counts.
 @Injectable()
 export class AdReferralService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly events: DomainEventPublisher,
+    private readonly conversions: AdAttributionService,
   ) {}
 
   async attach(input: {
@@ -114,11 +116,14 @@ export class AdReferralService {
       GROUP BY c."referralSourceId"
       ORDER BY "conversations" DESC, "sourceId" ASC
       LIMIT 500`);
+    const totals = await this.conversions.totalsBySource(organizationId, from, to);
     return {
       from: from.toISOString(),
       to: to.toISOString(),
       sources: rows.map((r) => ({
         ...r,
+        conversions: totals.get(r.sourceId)?.conversions ?? 0,
+        revenue: totals.get(r.sourceId)?.revenue ?? [],
         firstMessageAt: asUtcIso(r.firstMessageAt),
         lastMessageAt: asUtcIso(r.lastMessageAt),
       })),

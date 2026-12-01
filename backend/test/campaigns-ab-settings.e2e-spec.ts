@@ -1,7 +1,8 @@
 import { batchJobId } from '../src/modules/campaigns/campaigns.contracts';
+import { validateTemplateParameters } from '../src/modules/templates/template-variables';
 import { CampaignsHarness, fakeLinks, fakeMessaging } from './campaigns.harness';
 
-describe('Campaign A/B settings and text link tracking (e2e)', () => {
+describe('Campaign A/B settings, text link tracking and carousels (e2e)', () => {
   const h = new CampaignsHarness();
   const t = h.t;
   const templates: Record<string, string> = {};
@@ -88,5 +89,64 @@ describe('Campaign A/B settings and text link tracking (e2e)', () => {
     await h.runBatch(untracked.id, batchJobId(untracked.id, 0));
     expect(fakeMessaging.calls[0].text).toBe('Hi, see https://shop.example.com/new');
     expect(fakeLinks.rewritten).toHaveLength(1);
+  });
+
+  it('fills carousel card parameters and signs card header media on the MOCK channel', async () => {
+    const card = (body: string) => ({
+      components: [
+        { type: 'HEADER', format: 'IMAGE' },
+        { type: 'BODY', text: body },
+        {
+          type: 'BUTTONS',
+          buttons: [{ type: 'URL', text: 'Buy', url: 'https://shop.example.com/p/{{1}}' }],
+        },
+      ],
+    });
+    const components = [
+      { type: 'BODY', text: 'Hi {{1}}' },
+      { type: 'CAROUSEL', cards: [card('{{1}} for you'), card('Only {{1}} left')] },
+    ];
+    const templateId = await h.createTemplate('carousel_picks', components, [
+      { component: 'body', name: '1' },
+    ]);
+    const org = h.tenant.organizationId;
+    const [contact] = await h.createContacts(1);
+    const mapping = {
+      '1': '{{customer.first_name}}',
+      'card.0.body.1': 'Sneakers',
+      'card.0.button.0.1': 'sku-1',
+      'card.0.header': `${org}/campaigns/card-0.jpg`,
+      'card.1.body.1': '{{customer.first_name}}',
+      'card.1.button.0.1': 'sku-2',
+      'card.1.header': `${org}/campaigns/card-1.jpg`,
+    };
+    await t
+      .http()
+      .post('/api/v1/campaigns')
+      .set(h.tenant.headers)
+      .send({
+        name: 'foreign',
+        channelId: h.channelId,
+        templateId,
+        audience: { contactIds: [contact.id] },
+        variableMapping: { ...mapping, 'card.1.header': 'other-org/file.jpg' },
+      })
+      .expect(422);
+    const created = await h.createCampaign([contact.id], { templateId, variableMapping: mapping });
+    await h.start(created.id);
+    await h.runBatch(created.id, batchJobId(created.id, 0));
+    const sent = fakeMessaging.calls[0].template!;
+    expect(sent.name).toBe('carousel_picks');
+    const carousel = sent.components!.find((c) => c.type === 'carousel')!;
+    expect(carousel.cards).toHaveLength(2);
+    expect(carousel.cards![1].components).toEqual([
+      { type: 'header', parameters: [{ type: 'image', value: expect.stringContaining('card-1') }] },
+      { type: 'body', parameters: [{ type: 'text', value: contact.firstName }] },
+      { type: 'button', subType: 'url', index: 0, parameters: [{ type: 'text', value: 'sku-2' }] },
+    ]);
+    expect(validateTemplateParameters(components, sent.components)).toEqual({
+      ok: true,
+      errors: [],
+    });
   });
 });

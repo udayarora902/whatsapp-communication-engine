@@ -21,7 +21,11 @@ triggering a CSAT survey that the customer answers through an inbound webhook).
    blocks sends.
 4. Inbox: business hours, CSAT and a keyword auto reply; customers write in; assignment; an agent
    reply reaching ACCEPTED; the price auto reply; resolution; the CSAT survey answered with an
-   interactive reply; the conversation staying RESOLVED; inbox metrics and the CSAT summary.
+   interactive reply; the conversation staying RESOLVED; inbox metrics and the CSAT summary. Then
+   realtime: the agent connects a Socket.IO client to the `/inbox` namespace, a customer writes in
+   and `message.created` and `conversation.updated` must arrive within 10 seconds. Those events
+   are produced in the worker and relayed by the API through Redis, so this proves cross process
+   delivery. A socket with an invalid token must be refused.
 5. Campaigns: a segment campaign with a personalised template and a tracked URL button, delivered
    and read statuses through the status webhook, a browser click on the short link, campaign stats,
    an A/B test with a manually chosen winner releasing the holdout, and a `not_read` retarget.
@@ -95,4 +99,4 @@ Asynchronous effects (imports, sends, webhooks, executions, indexing, AI runs) a
 - `lib/whatsapp.mjs`: the customer side of WhatsApp through the mock webhook routes.
 - `lib/webhook-receiver.mjs`: local HTTP receiver and signature verification.
 - `lib/db-summary.mjs`: the read only snapshot.
-- `chapters/*.mjs`: one file per chapter (chapters 5 and 8 are split in two files).
+- `chapters/*.mjs`: one file per chapter (chapters 4, 5 and 8 are split in two files).

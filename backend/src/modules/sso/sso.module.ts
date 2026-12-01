@@ -13,6 +13,8 @@ import { SsoSessionService } from './login/sso-session.service';
 import { OidcLoginService } from './oidc/oidc-login.service';
 import { OidcProviderService } from './oidc/oidc-provider.service';
 import { SamlLoginService } from './saml/saml-login.service';
+import { SamlLogoutController } from './saml/saml-logout.controller';
+import { SamlLogoutService } from './saml/saml-logout.service';
 import { SsoCoreModule } from './sso-core.module';
 import { SsoUrls } from './sso-urls';
 
@@ -20,7 +22,7 @@ import { SsoUrls } from './sso-urls';
 // time provisioning. Enforcement on password logins lives in the auth module (SsoPolicyService).
 @Module({
   imports: [AuthModule, OrganizationsModule, UsersModule, AuditModule, SsoCoreModule],
-  controllers: [SsoConnectionsController, SsoLoginController],
+  controllers: [SsoConnectionsController, SsoLoginController, SamlLogoutController],
   providers: [
     SsoUrls,
     DnsTxtResolver,
@@ -29,6 +31,7 @@ import { SsoUrls } from './sso-urls';
     OidcProviderService,
     OidcLoginService,
     SamlLoginService,
+    SamlLogoutService,
     SsoProvisioningService,
     SsoSessionService,
   ],

@@ -1,5 +1,6 @@
 import { renderTemplate } from '../../common/utils/template-render';
 import { TemplateComponentInput } from '../messaging/messaging.contracts';
+import { buildCarouselComponent } from './campaign-carousel';
 
 export type VariableMapping = Record<string, string>;
 export type RenderedVariables = Record<string, string>;
@@ -154,6 +155,7 @@ export function buildTemplateComponents(input: {
   rendered: RenderedVariables;
   mapping: VariableMapping;
   mediaUrl?: string | null;
+  cardMediaUrls?: Record<number, string>;
 }): TemplateComponentInput[] {
   const out: TemplateComponentInput[] = [];
   const header = findComponent(input.components, 'HEADER');
@@ -191,6 +193,14 @@ export function buildTemplateComponents(input: {
         value: input.rendered[`button.${index}.${name}`] ?? '',
       })),
     });
+  }
+  const carousel = buildCarouselComponent(
+    input.components,
+    input.rendered,
+    input.cardMediaUrls ?? {},
+  );
+  if (carousel) {
+    out.push(carousel);
   }
   return out;
 }

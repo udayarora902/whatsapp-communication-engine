@@ -9,6 +9,7 @@ import {
   PDF_MIME_TYPE,
 } from './document-extractor';
 import { WorkerLimits, WorkerResult, runExtractionWorker } from './extraction-worker';
+import { PdfOcr } from './pdf-ocr';
 
 export interface ExtractorLimits extends WorkerLimits {
   maxBytes: number;
@@ -66,7 +67,10 @@ export function normalizeExtractedText(text: string): string {
 
 // Registered through a factory in the module because the limits argument is not injectable.
 export class LibraryDocumentExtractor implements DocumentExtractor {
-  constructor(private readonly limits: ExtractorLimits = DEFAULT_EXTRACTOR_LIMITS) {}
+  constructor(
+    private readonly limits: ExtractorLimits = DEFAULT_EXTRACTOR_LIMITS,
+    private readonly ocr: PdfOcr | null = null,
+  ) {}
 
   supports(mimeType: string): boolean {
     return mimeType === PDF_MIME_TYPE || mimeType === DOCX_MIME_TYPE;
@@ -94,6 +98,14 @@ export class LibraryDocumentExtractor implements DocumentExtractor {
       throw classifyWorkerFailure(label, result, this.limits.maxPdfPages);
     }
     const text = normalizeExtractedText(result.text);
+    // A PDF without a text layer is usually a scan. OCR runs only when it is switched on, and an
+    // enabled but missing toolchain is reported as such so operators know what to install.
+    if (text.length === 0 && isPdf && this.ocr?.enabled) {
+      const recognized = normalizeExtractedText(await this.ocr.recognize(buffer));
+      if (recognized.length > 0) {
+        return recognized;
+      }
+    }
     if (text.length === 0) {
       throw new ExtractionFailedError(
         'empty',

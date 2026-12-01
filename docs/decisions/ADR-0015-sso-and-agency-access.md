@@ -21,4 +21,15 @@ Enterprise customers need identity provider login with enforcement. Agencies nee
 - No new dependencies and no schema change for SSO.
 - Some valid but unusual identity provider output is refused; the supported subset is documented in `src/modules/sso/saml`.
 - Agency users have no membership row, so features keyed on memberId need agency awareness.
-- Consolidated agency billing, certificate rollover and SAML single logout are follow ups.
+- Consolidated agency billing, certificate rollover and SAML single logout were follow ups; see the addendum.
+
+## Addendum (2026-12-01): certificate rollover, single logout and agency billing
+
+- A SAML connection trusts a list of IdP certificates (`idpCertificates`, up to five). The older single `idpCertificate` is still accepted and stored as the first entry. Supplying `idpCertificates` replaces the trusted set, so a rollover is: add the new certificate next to the old one, wait until the IdP signs with the new key, then save only the new one.
+- A signature is accepted when it verifies against any unexpired certificate. Structure, algorithms and digest are checked once by the same strict verifier; only the final RSA check is tried per key. Expired certificates are rejected when saved and ignored at verification once they lapse; when none is left the login fails with `CERTIFICATE_EXPIRED`. Bare public keys carry no validity period and never expire.
+- `GET /api/v1/sso/connections/:id` lists each certificate with its fingerprint and end date, and `warnings` names certificates that expire within 30 days or have expired.
+- SP initiated single logout: `POST /api/v1/auth/sso/saml/:connectionId/logout` (authenticated, only for a user with an identity on that connection) revokes the current session family first, so the user is signed out locally even if the IdP never answers. When the connection has `idpSloUrl` it returns a Redirect binding URL with a deflated, unsigned LogoutRequest naming the stored NameID; the request id is kept in Redis for 10 minutes.
+- `POST /api/v1/auth/sso/saml/:connectionId/slo` (public) accepts the IdP LogoutResponse over the POST binding. The whole response must be signed and is verified with the same verifier and certificate set; issuer, destination and `InResponseTo` must match an outstanding request, which is consumed once. The browser is redirected to `/sso/logged-out` with a status or an error code. IdP initiated LogoutRequests are not supported.
+- SP metadata lists `SingleLogoutService` only when `idpSloUrl` is configured.
+- Agencies get a read only consolidated billing view (`GET /api/v1/agency/billing?period=YYYY-MM`): plan, subscription status, usage per meter with limits and open or paid invoice totals per client, plus agency totals. It uses grouped queries over all client ids, never one query per client, and changes no payment state.
+

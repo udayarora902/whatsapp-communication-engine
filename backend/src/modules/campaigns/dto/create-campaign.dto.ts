@@ -81,7 +81,9 @@ export class CreateCampaignDto {
   @ApiPropertyOptional({
     description:
       'Template variable name to Handlebars expression or literal. Body placeholders use their ' +
-      'name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>.',
+      'name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>. ' +
+      'Carousel cards use card.<card>.body.<name>, card.<card>.button.<index>.<name> and ' +
+      'card.<card>.header (a storage key of this organization, signed at send time).',
     example: { first_name: '{{customer.first_name}}', code: 'WELCOME10' },
   })
   @IsOptional()

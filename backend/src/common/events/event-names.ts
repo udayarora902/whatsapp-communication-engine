@@ -31,6 +31,7 @@ export const EVENTS = {
   CAMPAIGN_AB_WINNER_SELECTED: 'campaign.ab_winner_selected',
   WHATSAPP_FLOW_COMPLETED: 'whatsapp_flow.completed',
   CONVERSATION_AD_REFERRAL: 'conversation.ad_referral',
+  AD_CONVERSION: 'ad.conversion',
 } as const;
 
 export type KnownEventName = (typeof EVENTS)[keyof typeof EVENTS];
@@ -63,4 +64,5 @@ export const PUBLIC_WEBHOOK_EVENTS: KnownEventName[] = [
   EVENTS.CAMPAIGN_AB_WINNER_SELECTED,
   EVENTS.WHATSAPP_FLOW_COMPLETED,
   EVENTS.CONVERSATION_AD_REFERRAL,
+  EVENTS.AD_CONVERSION,
 ];

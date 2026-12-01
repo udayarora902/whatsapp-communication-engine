@@ -141,3 +141,31 @@ export function buildSignedTestResponse(options: TestResponseOptions, key: KeyOb
   const xml = buildTestResponse(options);
   return signAtMarker(xml, assertionIdOf(xml), key);
 }
+
+export interface TestLogoutResponseOptions {
+  idpEntityId: string;
+  sloUrl: string;
+  inResponseTo: string;
+  status?: string;
+  responseId?: string;
+}
+
+// A LogoutResponse signed over its root, as IdPs send it with the HTTP-POST binding.
+export function buildSignedTestLogoutResponse(
+  options: TestLogoutResponseOptions,
+  key: KeyObject,
+): string {
+  const id =
+    options.responseId ?? `_l${createHash('sha1').update(String(Math.random())).digest('hex')}`;
+  const status = options.status ?? 'urn:oasis:names:tc:SAML:2.0:status:Success';
+  const xml =
+    '<saml2p:LogoutResponse xmlns:saml2p="urn:oasis:names:tc:SAML:2.0:protocol"' +
+    ' xmlns:saml2="urn:oasis:names:tc:SAML:2.0:assertion"' +
+    ` Destination="${escapeXml(options.sloUrl)}" ID="${id}"` +
+    ` InResponseTo="${escapeXml(options.inResponseTo)}" IssueInstant="${instant(new Date())}"` +
+    ' Version="2.0">' +
+    `<saml2:Issuer>${escapeXml(options.idpEntityId)}</saml2:Issuer>${SIGNATURE_MARKER}` +
+    `<saml2p:Status><saml2p:StatusCode Value="${escapeXml(status)}"/></saml2p:Status>` +
+    '</saml2p:LogoutResponse>';
+  return signAtMarker(xml, id, key);
+}

@@ -20,3 +20,14 @@ Brands judge WhatsApp marketing by revenue. Read receipts and replies are weak s
 - Revenue per campaign is defensible and deduplicated.
 - Only last click is supported. Multi touch models and currency conversion are follow ups.
 - URL buttons whose approved template URL has a fixed base cannot be tracked, because only the dynamic suffix is a parameter.
+
+## Addendum (2026-12-01): ad attribution versus click attribution
+
+Click to WhatsApp ads start conversations; campaigns send messages with tracked links. They answer different questions, so they are attributed independently and an order may be credited to both.
+
+- Click attribution (above) asks which campaign message drove the purchase. It credits the campaign recipient, at most once per recipient.
+- Ad attribution asks which ad brought the buyer into WhatsApp. On `order.created` the order is credited to the ad (referral `sourceId`) of the contact's most recently started referred conversation whose referral arrived inside `settings.attribution.adWindowDays` (default 7, maximum 90). Each conversation keeps its first referral (first touch per conversation); across conversations the latest ad wins.
+- Ad conversions live in `ad_conversions`, unique on organization and order id, so redelivered order events never double count. Revenue is stored in minor units of the order currency and reported per currency, never converted. `ad.conversion` is emitted once per credited order and is a public webhook event.
+- `GET /api/v1/messages/ad-referrals/summary` adds `conversions` and `revenue` per source, counted for conversations whose referral falls inside the requested range, so they line up with the conversation counts.
+- Summing campaign revenue and ad revenue double counts orders credited to both. Reports must present them side by side, not added.
+

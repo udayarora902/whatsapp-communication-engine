@@ -9,6 +9,7 @@ import { onboarding } from './chapters/01-onboarding.mjs';
 import { channelAndTemplates } from './chapters/02-channel-templates.mjs';
 import { contacts } from './chapters/03-contacts.mjs';
 import { inbox } from './chapters/04-inbox.mjs';
+import { realtime } from './chapters/04b-realtime.mjs';
 import { campaigns } from './chapters/05-campaigns.mjs';
 import { abAndRetarget } from './chapters/05b-ab-retarget.mjs';
 import { automation } from './chapters/06-automation.mjs';
@@ -22,7 +23,10 @@ const CHAPTERS = [
   [1, 'Onboarding', onboarding],
   [2, 'Channel and templates', channelAndTemplates],
   [3, 'Contacts', contacts],
-  [4, 'Inbox, the support day', inbox],
+  [4, 'Inbox, the support day', async (state) => {
+    await inbox(state);
+    await realtime(state);
+  }],
   [5, 'Campaign', async (state) => {
     await campaigns(state);
     await abAndRetarget(state);

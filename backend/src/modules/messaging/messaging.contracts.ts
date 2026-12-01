@@ -146,4 +146,5 @@ export const CSAT_REPLY_PREFIX = 'csat:';
 // Domain events owned by messaging that are not in the shared catalog.
 export const MESSAGING_EVENTS = {
   AD_REFERRAL: EVENTS.CONVERSATION_AD_REFERRAL,
+  AD_CONVERSION: EVENTS.AD_CONVERSION,
 } as const;

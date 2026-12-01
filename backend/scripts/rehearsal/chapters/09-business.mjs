@@ -13,8 +13,9 @@ const EXPECTED_AUDIT_ACTIONS = [
   'campaign.ab_winner_chosen',
 ];
 
-// Inbound messages of the day: Sana 2 (text and CSAT answer), Rahul 1, Meera 2, Vikram 3.
-const INBOUND_TODAY = 8;
+// Inbound messages of the day: Sana 2 (text and CSAT answer), Rahul 1, Asha 1 (realtime check),
+// Meera 2, Vikram 3.
+const INBOUND_TODAY = 9;
 
 function meter(usage, name) {
   return usage.meters?.[name]?.total;

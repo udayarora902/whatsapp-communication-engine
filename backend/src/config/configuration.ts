@@ -24,7 +24,13 @@ export interface AppConfig {
   storage: {
     driver: 'local' | 's3';
     localPath: string;
-    s3: { endpoint?: string; bucket?: string; region?: string; accessKey?: string; secretKey?: string };
+    s3: {
+      endpoint?: string;
+      bucket?: string;
+      region?: string;
+      accessKey?: string;
+      secretKey?: string;
+    };
   };
   ai: {
     defaultProvider: string;
@@ -33,6 +39,7 @@ export interface AppConfig {
     geminiApiKey?: string;
     embeddingsProvider: string;
     vectorStore: 'pgarray' | 'pgvector';
+    ocrEnabled: boolean;
   };
   worker: { concurrency: number };
   security: {
@@ -136,6 +143,8 @@ export default (): AppConfig => ({
     geminiApiKey: optional(process.env.GEMINI_API_KEY),
     embeddingsProvider: process.env.EMBEDDINGS_PROVIDER ?? 'openai',
     vectorStore: (process.env.VECTOR_STORE as 'pgarray' | 'pgvector') ?? 'pgarray',
+    // OCR for scanned PDFs through pdftoppm and tesseract on PATH. See docs/RUNBOOK.md.
+    ocrEnabled: bool(process.env.OCR_ENABLED, false),
   },
   worker: { concurrency: int(process.env.WORKER_CONCURRENCY, 5) },
   security: {
@@ -175,8 +184,11 @@ export default (): AppConfig => ({
     pastDueGraceDays: int(process.env.PAST_DUE_GRACE_DAYS, 7),
   },
   growth: {
-    shortLinkBaseUrl: process.env.SHORT_LINK_BASE_URL ?? `${process.env.APP_URL ?? 'http://localhost:3000'}/l`,
+    shortLinkBaseUrl:
+      process.env.SHORT_LINK_BASE_URL ?? `${process.env.APP_URL ?? 'http://localhost:3000'}/l`,
     ipHashSalt: process.env.IP_HASH_SALT ?? 'change-me-ip-hash-salt',
-    widgetScriptUrl: process.env.WIDGET_SCRIPT_URL ?? `${process.env.APP_URL ?? 'http://localhost:3000'}/widget/v1.js`,
+    widgetScriptUrl:
+      process.env.WIDGET_SCRIPT_URL ??
+      `${process.env.APP_URL ?? 'http://localhost:3000'}/widget/v1.js`,
   },
 });
