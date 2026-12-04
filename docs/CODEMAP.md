@@ -178,3 +178,21 @@ Overview (contacts, conversations, messages, campaigns, agents, AI, automations,
 - A new domain event: `common/events/event-names.ts` (or a namespaced string for domain-local events), emit via `DomainEventPublisher`.
 - A new table: the domain's `.prisma` file, then `pnpm prisma:migrate --name <change>`.
 - A new provider or connector: implement the domain's interface (`channels/providers`, `integrations/connectors`, `ai-agents/llm`) and register it in the registry.
+
+## Frontend (`frontend/`)
+
+Next.js App Router application; conventions and commands are in `frontend/README.md`, the design direction in `PRODUCT.md` and `.impeccable/surfaces/frontend.md`.
+
+| Path | Purpose |
+| --- | --- |
+| `src/app/session/[action]/route.ts` | Same origin route handlers that keep the refresh token in an httpOnly cookie (login, MFA, register, SSO exchange, refresh, logout) |
+| `src/proxy.ts` | Sends signed out visitors to sign in before the shell renders |
+| `src/lib/api/` | Typed client over the generated OpenAPI schema, `apiFetch`, `ApiError` |
+| `src/lib/auth/` | In memory access token with single flight refresh, auth context (user, workspace, permissions) |
+| `src/components/ui/` | Shared primitives, including the boxed listing reserved for urgent items |
+| `src/features/inbox/` | Three column inbox, realtime socket that patches caches in place, composer with saved replies and the template path when the 24 hour window is closed |
+| `src/features/contacts/`, `campaigns/` | Contacts, import, segments builder, campaign editor with A/B and retargeting, funnel and recipients |
+| `src/features/automations/`, `ai-agents/` | React Flow builder with orthogonal connectors and per node forms, executions, agents, playground, knowledge sources |
+| `src/features/settings/` | Account, MFA, sessions, team and roles, API keys, webhooks, SSO, billing, agency, privacy, audit, notifications |
+| `src/features/channels/`, `growth/`, `analytics/` | Channels with Embedded Signup, templates, flows, catalog, integrations, entry links and widgets, analytics with SVG charts |
+| `e2e/` | Playwright specs; `stack.sh` runs them against an isolated real backend |

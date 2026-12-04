@@ -146,16 +146,16 @@ describe('Billing invoicing, dunning and webhooks (e2e)', () => {
     expect(res.body.applied).toBe('immediate');
     const invoice = res.body.invoice;
     expect(invoice.status).toBe('OPEN');
-    // 19 whole unused days of a 30 day period of Starter (2999) are credited: floor(2999*19/30).
+    // 19 whole unused days of a 30 day period of Starter (299900) are credited: floor(299900*19/30).
     expect(
       invoice.lineItems.map((l: { type: string; amountMinor: number }) => [l.type, l.amountMinor]),
     ).toEqual([
-      ['plan_fee', 9999],
-      ['proration_credit', -1899],
-      ['tax', 729],
-      ['tax', 729],
+      ['plan_fee', 999900],
+      ['proration_credit', -189936],
+      ['tax', 72897],
+      ['tax', 72897],
     ]);
-    expect(invoice).toMatchObject({ subtotalMinor: 8100, taxMinor: 1458, totalMinor: 9558 });
+    expect(invoice).toMatchObject({ subtotalMinor: 809964, taxMinor: 145794, totalMinor: 955758 });
   });
 
   it('splits GST by state, validates tax details and renders printable HTML', async () => {
@@ -172,10 +172,10 @@ describe('Billing invoicing, dunning and webhooks (e2e)', () => {
       .set(local.headers)
       .expect(200);
     expect(localInvoice.body.lineItems.filter((l: { type: string }) => l.type === 'tax')).toEqual([
-      expect.objectContaining({ taxCode: 'CGST', rateBasisPoints: 900, amountMinor: 900 }),
-      expect.objectContaining({ taxCode: 'SGST', rateBasisPoints: 900, amountMinor: 900 }),
+      expect.objectContaining({ taxCode: 'CGST', rateBasisPoints: 900, amountMinor: 89991 }),
+      expect.objectContaining({ taxCode: 'SGST', rateBasisPoints: 900, amountMinor: 89991 }),
     ]);
-    expect(localCheckout.body.amountMinor).toBe(11799);
+    expect(localCheckout.body.amountMinor).toBe(1179882);
 
     const remote = await t.createTenant({ organizationName: 'Mumbai <Traders>' });
     await t
@@ -200,7 +200,7 @@ describe('Billing invoicing, dunning and webhooks (e2e)', () => {
     const invoice = await t.prisma.invoice.findUniqueOrThrow({
       where: { id: checkout.body.invoiceId },
     });
-    expect(invoice).toMatchObject({ subtotalMinor: 9999, taxMinor: 1800, totalMinor: 11799 });
+    expect(invoice).toMatchObject({ subtotalMinor: 999900, taxMinor: 179982, totalMinor: 1179882 });
     expect(JSON.stringify(invoice.lineItems)).toContain('"taxCode":"IGST"');
 
     const html = await t
@@ -212,7 +212,7 @@ describe('Billing invoicing, dunning and webhooks (e2e)', () => {
     expect(html.text).toContain('IGST @ 18%');
     expect(html.text).toContain('27ABCDE1234F1Z5');
     expect(html.text).toContain('Mumbai &lt;Traders&gt;');
-    expect(html.text).toContain('INR 117.99');
+    expect(html.text).toContain('INR 11,798.82');
     await t
       .http()
       .get(`/api/v1/billing/invoices/${invoice.id}/html`)

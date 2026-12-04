@@ -131,7 +131,7 @@ export class MembersService {
           organizationName: organization?.name,
           inviterName: inviter?.fullName,
           roleName,
-          acceptUrl: `${this.frontendUrl}/invitations/accept?token=${encodeURIComponent(token)}`,
+          acceptUrl: `${this.frontendUrl}/invite?token=${encodeURIComponent(token)}`,
           expiresInDays: INVITE_TTL_DAYS,
         },
         { organizationId },

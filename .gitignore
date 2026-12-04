@@ -16,3 +16,4 @@ coverage/
 /frontend/next-env.d.ts
 *.tsbuildinfo
 /frontend/.next-e2e-*/
+/frontend/tsconfig.e2e-*.json

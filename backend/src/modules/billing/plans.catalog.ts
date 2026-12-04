@@ -64,8 +64,9 @@ export const PLAN_CATALOG: PlanDefinition[] = [
   {
     key: PLAN_KEYS.STARTER,
     name: 'Starter',
-    priceMonthlyMinor: 2999,
-    priceAnnualMinor: 29990,
+    // Minor units: 299900 paise is Rs 2,999.
+    priceMonthlyMinor: 299900,
+    priceAnnualMinor: 2999000,
     currency: 'INR',
     trialDays: 14,
     limits: {
@@ -83,8 +84,8 @@ export const PLAN_CATALOG: PlanDefinition[] = [
   {
     key: PLAN_KEYS.GROWTH,
     name: 'Growth',
-    priceMonthlyMinor: 9999,
-    priceAnnualMinor: 99990,
+    priceMonthlyMinor: 999900,
+    priceAnnualMinor: 9999000,
     currency: 'INR',
     trialDays: 14,
     limits: {

@@ -1,5 +1,7 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import {
   CurrentOrganizationId,
   CurrentPrincipal,
@@ -8,14 +10,23 @@ import { RequirePermissions } from '../../common/decorators/permissions.decorato
 import { Public } from '../../common/decorators/public.decorator';
 import { AuthPrincipal } from '../../common/types/auth-principal';
 import { PERMISSIONS } from '../rbac/permissions.catalog';
-import { ValidationDomainError } from '../../common/errors/domain.errors';
+import { DomainError } from '../../common/errors/domain.errors';
 import { OAuthInstallQueryDto } from './dto/integrations.dto';
 import { IntegrationOAuthService } from './integration-oauth.service';
 
 @ApiTags('integrations')
 @Controller('v1/integrations/oauth')
 export class IntegrationOAuthController {
-  constructor(private readonly oauth: IntegrationOAuthService) {}
+  private readonly frontendUrl: string;
+
+  constructor(
+    private readonly oauth: IntegrationOAuthService,
+    config: ConfigService,
+  ) {
+    this.frontendUrl = (
+      config.get<string>('security.frontendUrl') ?? 'http://localhost:3001'
+    ).replace(/\/+$/, '');
+  }
 
   @Get(':provider/install')
   @ApiBearerAuth()
@@ -38,16 +49,35 @@ export class IntegrationOAuthController {
   // parameter, including ones a whitelisting DTO would strip.
   @Public()
   @Get(':provider/callback')
-  callback(@Param('provider') provider: string, @Query() query: Record<string, unknown>) {
+  // The merchant arrives here in a browser, so the result is a redirect back into the app rather
+  // than JSON: the integration page on success, the integrations list with an error code otherwise.
+  async callback(
+    @Param('provider') provider: string,
+    @Query() query: Record<string, unknown>,
+    @Res() res: Response,
+  ): Promise<void> {
     const flat: Record<string, string> = {};
     for (const [key, value] of Object.entries(query)) {
       if (typeof value === 'string') {
         flat[key] = value;
       }
     }
-    if (!flat.code || !flat.state) {
-      throw new ValidationDomainError('code and state are required');
+    if (flat.error || !flat.code || !flat.state) {
+      res.redirect(
+        302,
+        `${this.frontendUrl}/settings/integrations?error=${flat.error ? 'OAUTH_DENIED' : 'OAUTH_INCOMPLETE'}`,
+      );
+      return;
     }
-    return this.oauth.complete(provider, flat);
+    try {
+      const integration = await this.oauth.complete(provider, flat);
+      res.redirect(302, `${this.frontendUrl}/settings/integrations/${integration.id}?connected=1`);
+    } catch (error) {
+      const code = error instanceof DomainError ? error.code : 'OAUTH_FAILED';
+      res.redirect(
+        302,
+        `${this.frontendUrl}/settings/integrations?error=${encodeURIComponent(code)}`,
+      );
+    }
   }
 }

@@ -14,6 +14,8 @@ METRICS_PORT=${E2E_METRICS_PORT:-9480}
 REDIS_DB=${E2E_REDIS_DB:-9}
 DB="whatsapp_communication_engine_e2e_${RUN}"
 export NEXT_DIST_DIR=".next-e2e-${RUN}"
+export NEXT_TSCONFIG="tsconfig.e2e-${RUN}.json"
+printf '{ "extends": "./tsconfig.json" }\n' > "$NEXT_TSCONFIG"
 DB_USER=${PGUSER:-$(whoami)}
 URL="postgresql://${DB_USER}@localhost:5432/${DB}?schema=public"
 LOGS=$(mktemp -d)
@@ -35,6 +37,7 @@ WORKER_PID=$!
 cleanup() {
   kill "$API_PID" "$WORKER_PID" 2>/dev/null || true
   wait 2>/dev/null || true
+  rm -f "$FRONTEND_DIR/$NEXT_TSCONFIG"
   dropdb --if-exists "$DB" >/dev/null 2>&1 || true
   redis-cli -n "$REDIS_DB" --scan --pattern "qre2e${RUN}:*" | xargs -r redis-cli -n "$REDIS_DB" del >/dev/null 2>&1 || true
   echo "Backend logs: $LOGS"

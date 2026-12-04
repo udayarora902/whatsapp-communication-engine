@@ -198,7 +198,7 @@ describe('Security: API keys, seat limits and email delivery (e2e)', () => {
       /^http:\/\/localhost:3001\/reset-password\?token=/,
     );
     expect(find('invitee@example.com', 'invitation')?.vars.acceptUrl).toBe(
-      `http://localhost:3001/invitations/accept?token=${encodeURIComponent(invite.body.token)}`,
+      `http://localhost:3001/invite?token=${encodeURIComponent(invite.body.token)}`,
     );
   });
 

@@ -13,11 +13,14 @@ const securityHeaders = [
     key: 'Content-Security-Policy',
     value: [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      // connect.facebook.net serves the SDK for WhatsApp Embedded Signup on the channel page.
+      "script-src 'self' 'unsafe-inline' https://connect.facebook.net",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self'",
-      `connect-src 'self' ${apiOrigin} ${apiOrigin.replace(/^http/, 'ws')}`,
+      `connect-src 'self' ${apiOrigin} ${apiOrigin.replace(/^http/, 'ws')} https://www.facebook.com https://graph.facebook.com https://connect.facebook.net`,
+      // Embedded Signup opens its consent dialog in a Facebook frame.
+      "frame-src https://www.facebook.com https://web.facebook.com",
       "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -28,6 +31,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   // Parallel test runs build into separate folders so they never overwrite each other.
   distDir: process.env.NEXT_DIST_DIR ?? '.next',
+  // Test builds point at a throwaway tsconfig so Next does not rewrite the committed one.
+  typescript: { tsconfigPath: process.env.NEXT_TSCONFIG ?? 'tsconfig.json' },
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {

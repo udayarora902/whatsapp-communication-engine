@@ -1,16 +1,18 @@
 'use client';
 
 import Link from 'next/link';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiFetch, describeError } from '@/lib/api/client';
-import { refreshAccessToken } from '@/lib/auth/token-store';
+import { refreshAccessToken, storeOrganizationId } from '@/lib/auth/token-store';
 import { AuthCard } from '../auth-card';
 
 function Accept() {
   const token = useSearchParams().get('token') ?? '';
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +26,11 @@ function Accept() {
     setError(null);
     try {
       const member = await apiFetch<{ organizationId: string }>('/organizations/invitations/accept', { method: 'POST', json: { token } });
-      window.localStorage.setItem('qr.organizationId', member.organizationId);
+      // The cached workspace list predates the new membership; refresh it before switching so the
+      // joined workspace is selected instead of falling back to the first one.
+      storeOrganizationId(member.organizationId);
+      await queryClient.invalidateQueries({ queryKey: ['me'] });
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
       router.replace('/');
     } catch (e) {
       setError(describeError(e));
