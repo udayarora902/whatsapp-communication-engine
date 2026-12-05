@@ -34,9 +34,14 @@ export async function business(state) {
   await step('billing shows the subscription and counts the messages sent today', async () => {
     const subscription = await get(api('/billing/subscription'), state.owner);
     check(subscription.status === 'TRIALING' && subscription.plan?.key, 'no trial subscription with a plan', subscription);
-    const usage = await get(api('/billing/usage'), state.owner);
-    // Campaign sends alone are 11 plus 19; agent, automation, AI and API sends come on top.
-    check(meter(usage, 'MESSAGES_SENT') >= state.segmentSize + 19 + 4, 'MESSAGES_SENT is too low', usage);
+    // Campaign sends alone are 11 plus 19; agent, automation, AI and API sends come on top. The
+    // worker meters a send when the provider accepts it, so the last few can still be in flight.
+    const expected = state.segmentSize + 19 + 4;
+    const usage = await waitFor('sent messages in the usage meter', async () => {
+      const current = await get(api('/billing/usage'), state.owner);
+      return meter(current, 'MESSAGES_SENT') >= expected ? current : null;
+    });
+    check(meter(usage, 'MESSAGES_SENT') >= expected, 'MESSAGES_SENT is too low', usage);
     check(meter(usage, 'MESSAGES_RECEIVED') === INBOUND_TODAY, 'MESSAGES_RECEIVED is off', usage);
     check(meter(usage, 'AI_RUNS') >= 1, 'AI_RUNS is not metered', usage);
   });

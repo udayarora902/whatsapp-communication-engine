@@ -106,7 +106,9 @@ export async function campaigns(state) {
   await step('the click is recorded and campaign stats show delivered, read and clicked', async () => {
     const s = await waitFor('the click in the campaign stats', async () => {
       const current = await stats(state, state.campaignId);
-      return current.uniqueClicks >= 1 ? current : null;
+      // clicked counts link_clicks rows and uniqueClicks counts recipients; the parallel reads can
+      // briefly disagree, so wait until both show the click.
+      return current.uniqueClicks >= 1 && current.clicked >= 1 ? current : null;
     });
     check(s.delivered === DELIVERED && s.read === READ && s.clicked >= 1, 'stats are off', s);
     check(s.sent === state.segmentSize, `sent ${s.sent}`, s);
