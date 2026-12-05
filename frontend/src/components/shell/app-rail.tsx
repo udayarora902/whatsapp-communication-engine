@@ -31,8 +31,8 @@ export function AppRail({ onNavigate }: { onNavigate?: () => void }) {
   const items = PRIMARY_NAV.filter((item) => can(...item.permissions));
   return (
     <nav aria-label="Main" className="flex h-full flex-col bg-rail px-2.5 py-3">
-      <Link href="/" onClick={onNavigate} className="mb-4 flex h-9 items-center px-2.5 text-sheet">
-        <span className="run-in text-xl tracking-tight">WhatsApp Communication Engine</span>
+      <Link href="/" onClick={onNavigate} className="mb-4 flex min-h-9 items-center px-2.5 text-sheet">
+        <span className="run-in text-lg leading-tight tracking-tight">WhatsApp Communication Engine</span>
       </Link>
       <ul className="grid gap-0.5">
         {items.map((item) => (
