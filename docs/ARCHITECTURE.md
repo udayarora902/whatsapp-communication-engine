@@ -32,7 +32,7 @@ WhatsApp Communication Engine is a multi-tenant WhatsApp customer engagement pla
 
 ## Tenancy model
 
-Every business row has an `organizationId`. The `AuthGuard` resolves the tenant from the `x-organization-id` header (or route parameter) and verifies the authenticated user is an active member. The resolved principal carries the member's role permissions. API keys are bound to one organization and carry scopes. No query runs without an organization filter. PostgreSQL Row Level Security is a documented follow-up (see ADR 0006).
+Every business row has an `organizationId`. The `AuthGuard` resolves the tenant from the `x-organization-id` header (or route parameter) and verifies the authenticated user is an active member. The resolved principal carries the member's role permissions. API keys are bound to one organization and carry scopes. No query runs without an organization filter. PostgreSQL Row Level Security can be enabled as a second layer with RLS_ENABLED (see ADR 0006).
 
 ## Request flow
 
