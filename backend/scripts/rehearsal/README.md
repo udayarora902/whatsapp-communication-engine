@@ -55,7 +55,7 @@ scripts/rehearsal/run.sh --serve    # only start the processes, for debugging
 ```
 
 `run.sh` creates the `whatsapp_communication_engine_rehearsal` database when it is missing, sets its timezone to UTC,
-applies migrations, clears the `qrrehearsal` Redis namespace, starts the API on port 3095 and the
+applies migrations, clears the `wcerehearsal` Redis namespace, starts the API on port 3095 and the
 worker (metrics on 9475), waits for `/health/ready`, runs `main.mjs`, stops both processes on exit
 and exits with the scenario's exit code. Process logs go to `scripts/rehearsal/.logs/`.
 

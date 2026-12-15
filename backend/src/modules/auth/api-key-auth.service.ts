@@ -8,7 +8,7 @@ import { DomainError, RateLimitedDomainError } from '../../common/errors/domain.
 import { isIpAllowed } from '../api-keys/ip-allowlist';
 import { AuditService } from '../audit/audit.service';
 
-export const API_KEY_PREFIX = 'qr_live_';
+export const API_KEY_PREFIX = 'wce_live_';
 
 export interface ApiKeyRequestMeta {
   ipAddress?: string;

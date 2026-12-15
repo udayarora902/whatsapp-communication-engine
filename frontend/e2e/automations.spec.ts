@@ -9,7 +9,7 @@ async function apiAs(page: Page) {
     const res = await fetch('/session/refresh', { method: 'POST', credentials: 'same-origin' });
     return ((await res.json()) as { accessToken: string }).accessToken;
   });
-  const orgId = await page.evaluate(() => window.localStorage.getItem('qr.organizationId'));
+  const orgId = await page.evaluate(() => window.localStorage.getItem('wce.organizationId'));
   return async <T>(method: string, path: string, data?: unknown): Promise<T> => {
     const res = await page.request.fetch(`${API}/api/v1${path}`, {
       method,

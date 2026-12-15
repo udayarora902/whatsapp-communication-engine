@@ -24,10 +24,10 @@ function Complete() {
     started.current = true;
     const code = params.get('code');
     const failure = params.get('error');
-    const state = sessionStorage.getItem('qr.sso.state');
-    const next = safeNext(sessionStorage.getItem('qr.sso.next'));
-    sessionStorage.removeItem('qr.sso.state');
-    sessionStorage.removeItem('qr.sso.next');
+    const state = sessionStorage.getItem('wce.sso.state');
+    const next = safeNext(sessionStorage.getItem('wce.sso.next'));
+    sessionStorage.removeItem('wce.sso.state');
+    sessionStorage.removeItem('wce.sso.next');
     const run = async () => {
       if (failure) throw new Error(SSO_ERRORS[failure] ?? 'Single sign on did not complete.');
       if (!code || !state) throw new Error('This sign in started in another browser or expired. Start again.');
