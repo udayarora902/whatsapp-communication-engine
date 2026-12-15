@@ -19,20 +19,6 @@ interface BulkBody {
   optInStatus?: OptInStatus;
 }
 
-// The API has no bulk delete, so deletes run a few at a time to stay polite to the server.
-async function deleteMany(ids: string[]): Promise<{ deleted: number; failed: number }> {
-  let deleted = 0;
-  let failed = 0;
-  for (let i = 0; i < ids.length; i += 5) {
-    const results = await Promise.allSettled(ids.slice(i, i + 5).map((id) => apiFetch(`/contacts/${id}`, { method: 'DELETE' })));
-    for (const r of results) {
-      if (r.status === 'fulfilled') deleted += 1;
-      else failed += 1;
-    }
-  }
-  return { deleted, failed };
-}
-
 export function BulkActions({ ids, onDone }: { ids: string[]; onDone: () => void }) {
   const { can } = useAuth();
   const tags = useTags();
@@ -50,14 +36,20 @@ export function BulkActions({ ids, onDone }: { ids: string[]; onDone: () => void
     onError: (e) => toast.error(describeError(e)),
   });
   const remove = useMutation({
-    mutationFn: () => deleteMany(ids),
-    onSuccess: ({ deleted, failed }) => {
-      if (failed > 0) toast.error(`Deleted ${deleted}; ${failed} could not be deleted. Try those again.`);
-      else toast.success(`Deleted ${formatNumber(deleted)} contacts`);
+    mutationFn: () => apiFetch<{ requested: number; deleted: number }>('/contacts/bulk-delete', { method: 'POST', json: { ids } }),
+    onSuccess: (res) => {
+      const deleted = res?.deleted ?? 0;
+      const skipped = (res?.requested ?? ids.length) - deleted;
+      toast.success(
+        skipped > 0
+          ? `Deleted ${formatNumber(deleted)} contacts; ${formatNumber(skipped)} were already deleted`
+          : `Deleted ${formatNumber(deleted)} contacts`,
+      );
       setConfirmDelete(false);
       onDone();
       void queryClient.invalidateQueries({ queryKey: contactKeys.all });
     },
+    onError: (e) => toast.error(describeError(e)),
   });
   const busy = update.isPending || remove.isPending;
 

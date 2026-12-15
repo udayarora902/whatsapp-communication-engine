@@ -5,7 +5,7 @@ import { EVENTS } from '../../common/events/event-names';
 import { NotFoundDomainError } from '../../common/errors/domain.errors';
 import { PrismaService } from '../../infra/prisma/prisma.service';
 import { ContactAttributesService } from './contact-attributes.service';
-import { BulkUpdateContactsDto } from './dto/contacts.dto';
+import { BulkDeleteContactsDto, BulkUpdateContactsDto } from './dto/contacts.dto';
 
 export interface BulkUpdateResult {
   matched: number;
@@ -22,6 +22,20 @@ export class ContactBulkService {
     private readonly attributes: ContactAttributesService,
     private readonly events: DomainEventPublisher,
   ) {}
+
+  // One statement, scoped to the organization. Ids that are unknown, in another organization,
+  // already deleted or erased are skipped, so a retry after a dropped connection is safe.
+  async bulkDelete(
+    organizationId: string,
+    dto: BulkDeleteContactsDto,
+  ): Promise<{ requested: number; deleted: number }> {
+    const ids = [...new Set(dto.ids)];
+    const result = await this.prisma.contact.updateMany({
+      where: { organizationId, id: { in: ids }, deletedAt: null, erasedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return { requested: ids.length, deleted: result.count };
+  }
 
   async bulkUpdate(organizationId: string, dto: BulkUpdateContactsDto): Promise<BulkUpdateResult> {
     const contacts = await this.prisma.contact.findMany({
