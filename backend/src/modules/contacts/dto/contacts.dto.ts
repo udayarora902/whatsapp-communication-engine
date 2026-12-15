@@ -200,6 +200,15 @@ export class ListContactsQueryDto extends PaginationQueryDto {
   sortOrder?: 'asc' | 'desc';
 }
 
+export class BulkDeleteContactsDto {
+  @ApiProperty({ type: [String], description: 'Contacts to delete, at most 1000' })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @IsUUID('4', { each: true })
+  ids!: string[];
+}
+
 export class BulkUpdateContactsDto {
   @ApiProperty({ type: [String] })
   @IsArray()

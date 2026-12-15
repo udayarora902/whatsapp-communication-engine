@@ -25,6 +25,7 @@ import { ContactTimelineService } from '../contact-timeline.service';
 import { ContactsQueryService } from '../contacts-query.service';
 import { ContactsService } from '../contacts.service';
 import {
+  BulkDeleteContactsDto,
   BulkUpdateContactsDto,
   CreateContactDto,
   ListContactsQueryDto,
@@ -81,6 +82,23 @@ export class ContactsController {
         attributeKeys: dto.setAttributes ? Object.keys(dto.setAttributes) : undefined,
         optInStatus: dto.optInStatus,
       },
+    });
+    return result;
+  }
+
+  @Post('bulk-delete')
+  @HttpCode(200)
+  @RequirePermissions(PERMISSIONS.CONTACTS_DELETE)
+  async bulkDelete(
+    @CurrentOrganizationId() organizationId: string,
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Body() dto: BulkDeleteContactsDto,
+  ) {
+    const result = await this.bulk.bulkDelete(organizationId, dto);
+    await this.audit.recordFor(principal, {
+      action: 'contact.bulk_deleted',
+      resourceType: 'contact',
+      metadata: { ...result, ids: dto.ids },
     });
     return result;
   }

@@ -263,6 +263,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agency/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Consolidated billing for client organizations: plan, usage, limits and invoices */
+        get: operations["AgencyBillingController_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -1436,6 +1453,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ContactsController_bulkUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contacts/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ContactsController_bulkDelete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4438,6 +4471,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/sso/saml/{connectionId}/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign out of this session and, when the IdP supports it, get the single logout redirect URL */
+        post: operations["SamlLogoutController_start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sso/saml/{connectionId}/slo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** SingleLogoutService endpoint receiving the IdP LogoutResponse */
+        post: operations["SamlLogoutController_slo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4722,6 +4789,10 @@ export interface components {
             setAttributes?: Record<string, never>;
             /** @enum {string} */
             optInStatus?: "UNKNOWN" | "OPTED_IN" | "OPTED_OUT";
+        };
+        BulkDeleteContactsDto: {
+            /** @description Contacts to delete, at most 1000 */
+            ids: string[];
         };
         MergeContactsDto: {
             primaryId: string;
@@ -5379,7 +5450,7 @@ export interface components {
             templateId?: string;
             audience?: components["schemas"]["CampaignAudienceDto"];
             /**
-             * @description Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>.
+             * @description Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>. Carousel cards use card.<card>.body.<name>, card.<card>.button.<index>.<name> and card.<card>.header (a storage key of this organization, signed at send time).
              * @example {
              *       "first_name": "{{customer.first_name}}",
              *       "code": "WELCOME10"
@@ -5411,7 +5482,7 @@ export interface components {
             templateId?: string;
             audience?: components["schemas"]["CampaignAudienceDto"];
             /**
-             * @description Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>.
+             * @description Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>. Carousel cards use card.<card>.body.<name>, card.<card>.button.<index>.<name> and card.<card>.header (a storage key of this organization, signed at send time).
              * @example {
              *       "first_name": "{{customer.first_name}}",
              *       "code": "WELCOME10"
@@ -5697,7 +5768,7 @@ export interface components {
         CreateWebhookSubscriptionDto: {
             /** @example https://example.com/hooks/whatsapp-communication-engine */
             url: string;
-            events: ("contact.created" | "contact.updated" | "message.received" | "message.sent" | "message.status_updated" | "message.failed" | "conversation.created" | "conversation.assigned" | "conversation.resolved" | "campaign.started" | "campaign.completed" | "workflow.execution_finished" | "link.clicked" | "link.conversion" | "campaign.ab_winner_selected" | "whatsapp_flow.completed" | "conversation.ad_referral")[];
+            events: ("contact.created" | "contact.updated" | "message.received" | "message.sent" | "message.status_updated" | "message.failed" | "conversation.created" | "conversation.assigned" | "conversation.resolved" | "campaign.started" | "campaign.completed" | "workflow.execution_finished" | "link.clicked" | "link.conversion" | "campaign.ab_winner_selected" | "whatsapp_flow.completed" | "conversation.ad_referral" | "ad.conversion")[];
             description?: string;
             /**
              * @description Extra headers sent with every delivery (at most 10). Stored encrypted; values are never returned.
@@ -5709,7 +5780,7 @@ export interface components {
         };
         UpdateWebhookSubscriptionDto: {
             url?: string;
-            events?: ("contact.created" | "contact.updated" | "message.received" | "message.sent" | "message.status_updated" | "message.failed" | "conversation.created" | "conversation.assigned" | "conversation.resolved" | "campaign.started" | "campaign.completed" | "workflow.execution_finished" | "link.clicked" | "link.conversion" | "campaign.ab_winner_selected" | "whatsapp_flow.completed" | "conversation.ad_referral")[];
+            events?: ("contact.created" | "contact.updated" | "message.received" | "message.sent" | "message.status_updated" | "message.failed" | "conversation.created" | "conversation.assigned" | "conversation.resolved" | "campaign.started" | "campaign.completed" | "workflow.execution_finished" | "link.clicked" | "link.conversion" | "campaign.ab_winner_selected" | "whatsapp_flow.completed" | "conversation.ad_referral" | "ad.conversion")[];
             isActive?: boolean;
             /** @description Replaces the custom headers. Send an empty object or null to remove them. */
             headers?: Record<string, never> | null;
@@ -5907,8 +5978,12 @@ export interface components {
         SamlSettingsDto: {
             idpEntityId: string;
             idpSsoUrl: string;
-            /** @description PEM certificate (or public key) of the IdP signing key */
-            idpCertificate: string;
+            /** @description PEM certificate (or public key) of the IdP signing key. Give this or idpCertificates */
+            idpCertificate?: string;
+            /** @description Every trusted IdP signing certificate, for key rollover. Replaces the stored set; a signature verifying against any unexpired certificate is accepted */
+            idpCertificates?: string[];
+            /** @description IdP SingleLogoutService URL (HTTP-Redirect binding) */
+            idpSloUrl?: string;
             /** @default true */
             wantAssertionsSigned: boolean;
             /** @description Attribute name carrying the email, when not the NameID */
@@ -5962,8 +6037,12 @@ export interface components {
         UpdateSamlSettingsDto: {
             idpEntityId?: string;
             idpSsoUrl?: string;
-            /** @description PEM certificate (or public key) of the IdP signing key */
+            /** @description PEM certificate (or public key) of the IdP signing key. Give this or idpCertificates */
             idpCertificate?: string;
+            /** @description Every trusted IdP signing certificate, for key rollover. Replaces the stored set; a signature verifying against any unexpired certificate is accepted */
+            idpCertificates?: string[];
+            /** @description IdP SingleLogoutService URL (HTTP-Redirect binding) */
+            idpSloUrl?: string;
             /** @default true */
             wantAssertionsSigned: boolean;
             /** @description Attribute name carrying the email, when not the NameID */
@@ -6533,6 +6612,31 @@ export interface operations {
                 "application/json": components["schemas"]["DetachClientDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AgencyBillingController_overview: {
+        parameters: {
+            query?: {
+                page?: components["schemas"]["Object"];
+                pageSize?: components["schemas"]["Object"];
+                cursor?: string;
+                /** @description UTC calendar month. Default current */
+                period?: string;
+            };
+            header?: {
+                "x-organization-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -8461,6 +8565,29 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BulkUpdateContactsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ContactsController_bulkDelete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteContactsDto"];
             };
         };
         responses: {
@@ -14397,6 +14524,48 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SamlLogoutController_start: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SamlLogoutController_slo: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-organization-id"?: string;
+            };
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

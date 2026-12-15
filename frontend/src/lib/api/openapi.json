@@ -993,6 +993,83 @@
         ]
       }
     },
+    "/api/v1/agency/billing": {
+      "get": {
+        "operationId": "AgencyBillingController_overview",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 25,
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Object"
+                }
+              ]
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "UTC calendar month. Default current",
+            "schema": {
+              "example": "2026-12",
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Consolidated billing for client organizations: plan, usage, limits and invoices",
+        "tags": [
+          "agency"
+        ]
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -4639,6 +4716,48 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BulkUpdateContactsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "api-key": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "contacts"
+        ]
+      }
+    },
+    "/api/v1/contacts/bulk-delete": {
+      "post": {
+        "operationId": "ContactsController_bulkDelete",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteContactsDto"
               }
             }
           }
@@ -16611,6 +16730,77 @@
           "sso"
         ]
       }
+    },
+    "/api/v1/auth/sso/saml/{connectionId}/logout": {
+      "post": {
+        "operationId": "SamlLogoutController_start",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Sign out of this session and, when the IdP supports it, get the single logout redirect URL",
+        "tags": [
+          "sso"
+        ]
+      }
+    },
+    "/api/v1/auth/sso/saml/{connectionId}/slo": {
+      "post": {
+        "operationId": "SamlLogoutController_slo",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "SingleLogoutService endpoint receiving the IdP LogoutResponse",
+        "tags": [
+          "sso"
+        ]
+      }
     }
   },
   "info": {
@@ -17594,6 +17784,21 @@
               "OPTED_IN",
               "OPTED_OUT"
             ]
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "BulkDeleteContactsDto": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "description": "Contacts to delete, at most 1000",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -19705,7 +19910,7 @@
           },
           "variableMapping": {
             "type": "object",
-            "description": "Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>.",
+            "description": "Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>. Carousel cards use card.<card>.body.<name>, card.<card>.button.<index>.<name> and card.<card>.header (a storage key of this organization, signed at send time).",
             "example": {
               "first_name": "{{customer.first_name}}",
               "code": "WELCOME10"
@@ -19772,7 +19977,7 @@
           },
           "variableMapping": {
             "type": "object",
-            "description": "Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>.",
+            "description": "Template variable name to Handlebars expression or literal. Body placeholders use their name (1, 2), header text placeholders header.<name>, url buttons button.<index>.<name>. Carousel cards use card.<card>.body.<name>, card.<card>.button.<index>.<name> and card.<card>.header (a storage key of this organization, signed at send time).",
             "example": {
               "first_name": "{{customer.first_name}}",
               "code": "WELCOME10"
@@ -20724,7 +20929,8 @@
                 "link.conversion",
                 "campaign.ab_winner_selected",
                 "whatsapp_flow.completed",
-                "conversation.ad_referral"
+                "conversation.ad_referral",
+                "ad.conversion"
               ]
             }
           },
@@ -20771,7 +20977,8 @@
                 "link.conversion",
                 "campaign.ab_winner_selected",
                 "whatsapp_flow.completed",
-                "conversation.ad_referral"
+                "conversation.ad_referral",
+                "ad.conversion"
               ]
             }
           },
@@ -21361,7 +21568,18 @@
           },
           "idpCertificate": {
             "type": "string",
-            "description": "PEM certificate (or public key) of the IdP signing key"
+            "description": "PEM certificate (or public key) of the IdP signing key. Give this or idpCertificates"
+          },
+          "idpCertificates": {
+            "description": "Every trusted IdP signing certificate, for key rollover. Replaces the stored set; a signature verifying against any unexpired certificate is accepted",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "idpSloUrl": {
+            "type": "string",
+            "description": "IdP SingleLogoutService URL (HTTP-Redirect binding)"
           },
           "wantAssertionsSigned": {
             "type": "boolean",
@@ -21374,8 +21592,7 @@
         },
         "required": [
           "idpEntityId",
-          "idpSsoUrl",
-          "idpCertificate"
+          "idpSsoUrl"
         ]
       },
       "CreateSsoConnectionDto": {
@@ -21483,7 +21700,18 @@
           },
           "idpCertificate": {
             "type": "string",
-            "description": "PEM certificate (or public key) of the IdP signing key"
+            "description": "PEM certificate (or public key) of the IdP signing key. Give this or idpCertificates"
+          },
+          "idpCertificates": {
+            "description": "Every trusted IdP signing certificate, for key rollover. Replaces the stored set; a signature verifying against any unexpired certificate is accepted",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "idpSloUrl": {
+            "type": "string",
+            "description": "IdP SingleLogoutService URL (HTTP-Redirect binding)"
           },
           "wantAssertionsSigned": {
             "type": "boolean",

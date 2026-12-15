@@ -142,3 +142,29 @@ test('the contacts list fits a phone screen @mobile', async ({ page, request }) 
   });
   expect(overflow).toBeLessThanOrEqual(0);
 });
+
+test('bulk delete removes the selected contacts in one request', async ({ page, request }) => {
+  const email = await registerOwner(page);
+  const api = await apiAs(request, email);
+  for (const [phone, firstName] of [['+919876500011', 'Anil'], ['+919876500012', 'Bela'], ['+919876500013', 'Chitra']]) {
+    await api.post('/contacts', { phone, firstName });
+  }
+  await page.goto('/contacts');
+  await page.getByRole('checkbox', { name: 'Select Anil' }).check();
+  await page.getByRole('checkbox', { name: 'Select Bela' }).check();
+  const bar = page.getByRole('region', { name: 'Bulk actions' });
+  await expect(bar).toContainText('2 selected');
+
+  const calls: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/contacts/') && ['DELETE', 'POST'].includes(r.method())) calls.push(`${r.method()} ${new URL(r.url()).pathname}`);
+  });
+  await bar.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Delete 2 contacts' }).click();
+  await expect(page.getByText('Deleted 2 contacts')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Chitra' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Anil' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'Bela' })).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  expect(calls).toEqual(['POST /api/v1/contacts/bulk-delete']);
+});
