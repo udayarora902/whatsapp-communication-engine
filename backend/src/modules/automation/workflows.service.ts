@@ -14,6 +14,7 @@ import { validateWorkflowDefinition } from './definition/workflow-definition.val
 import { CreateWorkflowDto, ListWorkflowsQueryDto, UpdateWorkflowDto } from './dto/workflow.dto';
 import { generateWebhookSecret } from './triggers/webhook-signature';
 import { WorkflowCacheService } from './workflow-cache.service';
+import { lastRunByWorkflow } from './workflow-last-run';
 
 export const WEBHOOK_SECRET_FIELD = 'secretEncrypted';
 
@@ -117,7 +118,10 @@ export class WorkflowsService {
     return workflow;
   }
 
-  async list(organizationId: string, query: ListWorkflowsQueryDto): Promise<Paginated<Workflow>> {
+  async list(
+    organizationId: string,
+    query: ListWorkflowsQueryDto,
+  ): Promise<Paginated<Workflow & { lastRunAt: Date | null }>> {
     const where: Prisma.WorkflowWhereInput = {
       organizationId,
       deletedAt: null,
@@ -133,8 +137,12 @@ export class WorkflowsService {
       }),
       this.prisma.workflow.count({ where }),
     ]);
+    const lastRun = await lastRunByWorkflow(
+      this.prisma,
+      items.map((w) => w.id),
+    );
     return {
-      items,
+      items: items.map((w) => ({ ...w, lastRunAt: lastRun.get(w.id) ?? null })),
       page: query.page,
       pageSize: query.pageSize,
       total,

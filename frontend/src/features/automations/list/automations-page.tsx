@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { StatusBadge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
@@ -13,7 +13,7 @@ import { useUrlState } from '@/hooks/use-url-state';
 import { ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/auth-context';
 import { formatRelative } from '@/lib/utils';
-import { useExecutions, useWorkflows } from '../api';
+import { useWorkflows } from '../api';
 import { humanize, TRIGGER_TYPES } from '../types';
 import { NewAutomationDialog } from './new-automation-dialog';
 import { TemplateLibrary } from './template-library';
@@ -30,13 +30,6 @@ export function AutomationsPage() {
   const canWrite = can('automations:write');
   const [creating, setCreating] = useState(false);
   const list = useWorkflows({ status: status || undefined, triggerType: triggerType || undefined, page }, allowed);
-  // The workflow list has no last run column, so one request for recent runs fills it in.
-  const recent = useExecutions({ page: 1, pageSize: 200 }, { enabled: allowed });
-  const lastRun = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const e of recent.data?.items ?? []) if (!map.has(e.workflowId)) map.set(e.workflowId, e.startedAt);
-    return map;
-  }, [recent.data]);
 
   if (!allowed) return <ErrorState error={NO_ACCESS} />;
   const filtered = Boolean(status || triggerType);
@@ -124,12 +117,12 @@ export function AutomationsPage() {
                       </Td>
                       <Td className="hidden text-ink-soft sm:table-cell">{humanize(w.triggerType)}</Td>
                       <Td className="hidden tabular-nums text-ink-soft md:table-cell">
-                        {lastRun.has(w.id) ? (
+                        {w.lastRunAt ? (
                           <Link className="hover:underline" href={`/automations/executions?workflowId=${w.id}`}>
-                            {formatRelative(lastRun.get(w.id))}
+                            {formatRelative(w.lastRunAt)}
                           </Link>
                         ) : (
-                          <span className="text-ink-muted">No recent runs</span>
+                          <span className="text-ink-muted">Never run</span>
                         )}
                       </Td>
                       <Td className="hidden tabular-nums text-ink-soft lg:table-cell">{formatRelative(w.updatedAt)}</Td>

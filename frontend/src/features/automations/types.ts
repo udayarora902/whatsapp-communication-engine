@@ -130,6 +130,8 @@ export interface Workflow {
   triggerType: string;
   triggerConfig: Record<string, unknown>;
   activeVersionId: string | null;
+  /** Start of the most recent run; only the list endpoint fills it in. */
+  lastRunAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
