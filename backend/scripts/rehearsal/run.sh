@@ -44,6 +44,8 @@ export AI_DEFAULT_PROVIDER=mock
 export EMBEDDINGS_PROVIDER=mock
 export VECTOR_STORE=pgarray
 export WEBHOOK_ALLOW_PRIVATE_TARGETS=true
+# The scenario posts every delivery status itself and asserts exact counts.
+export MOCK_AUTO_STATUS=false
 export WORKER_METRICS_PORT=9475
 export STORAGE_DRIVER=local
 export STORAGE_LOCAL_PATH="${BACKEND_DIR}/scripts/rehearsal/.storage"

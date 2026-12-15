@@ -29,7 +29,7 @@ psql -d postgres -qc "ALTER DATABASE \"$DB\" SET timezone TO 'UTC'" >/dev/null
 export NODE_ENV=test DATABASE_URL="$URL" DIRECT_URL="$URL" REDIS_URL="redis://localhost:6379/${REDIS_DB}" REDIS_KEY_PREFIX="qre2e${RUN}" \
   THROTTLE_LIMIT_PER_MINUTE=100000 EXPOSE_DEV_TOKENS=true LOG_LEVEL=warn CORS_ORIGINS="http://localhost:${WEB_PORT}" \
   FRONTEND_URL="http://localhost:${WEB_PORT}" AI_DEFAULT_PROVIDER=mock EMBEDDINGS_PROVIDER=mock \
-  STORAGE_LOCAL_PATH="$LOGS/storage" APP_URL="http://localhost:${API_PORT}"
+  STORAGE_LOCAL_PATH="$LOGS/storage" APP_URL="http://localhost:${API_PORT}" MOCK_AUTO_STATUS=false
 (cd "$BACKEND_DIR" && PORT=$API_PORT exec node dist/main.js >"$LOGS/api.log" 2>&1) &
 API_PID=$!
 (cd "$BACKEND_DIR" && WORKER_METRICS_PORT=$METRICS_PORT exec node dist/worker.main.js >"$LOGS/worker.log" 2>&1) &
