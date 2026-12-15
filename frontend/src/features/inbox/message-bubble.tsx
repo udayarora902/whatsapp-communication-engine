@@ -57,6 +57,9 @@ export function MessageBubble({ message }: { message: Message }) {
         {failed ? (
           <p className="text-right text-2xs text-critical" role="note">
             {failureReason(message.errorCode)}
+            {message.errorMessage ? (
+              <span className="block text-ink-muted">WhatsApp says: {message.errorMessage}</span>
+            ) : null}
           </p>
         ) : null}
       </div>

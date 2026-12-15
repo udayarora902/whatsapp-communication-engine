@@ -166,3 +166,33 @@ test('phone layout moves from list to thread to profile and back @mobile', async
   await page.getByRole('link', { name: 'Back to conversations' }).click();
   await expect(page.getByRole('list', { name: 'Conversations' })).toBeVisible();
 });
+
+test('a failed reply shows the reason WhatsApp gave, live', async ({ page, request }) => {
+  const ws = await setup(page, request);
+  await customerWrites(request, ws, '+919812345609', 'Ravi Menon', 'Where is my refund?');
+  await page.goto('/inbox');
+  await row(page, 'Ravi Menon').click();
+  const log = page.getByRole('log', { name: 'Messages' });
+  const reply = page.getByRole('textbox', { name: 'Reply' });
+  await reply.fill('Refund was issued yesterday.');
+  await reply.press('Enter');
+  const sent = log.locator('[data-direction="OUTBOUND"]').filter({ hasText: 'Refund was issued' });
+  await expect(sent.locator('[data-status="ACCEPTED"]')).toBeVisible();
+  let providerMessageId: string | undefined;
+  await expect(async () => {
+    const list = await request.get(`${API}/messages?direction=OUTBOUND&limit=5`, { headers: ws.headers });
+    const items = ((await list.json()) as { items: Array<{ providerMessageId: string | null; body: string }> }).items;
+    providerMessageId = items.find((m) => m.body?.includes('Refund was issued'))?.providerMessageId ?? undefined;
+    expect(providerMessageId).toBeTruthy();
+  }).toPass();
+  const reason = 'Recipient phone number not in allowed list';
+  const res = await request.post(`${API}/webhooks/whatsapp/mock/${ws.channelId}/status`, {
+    headers: ws.headers,
+    data: { providerMessageId, status: 'failed', errorCode: 131030, errorMessage: reason },
+  });
+  expect(res.status()).toBe(202);
+  // No reload: the status event carries the provider text into the open thread.
+  await expect(sent.getByRole('note')).toContainText(`WhatsApp says: ${reason}`);
+  await page.reload();
+  await expect(log.locator('[data-direction="OUTBOUND"]').filter({ hasText: 'Refund was issued' }).getByRole('note')).toContainText(reason);
+});

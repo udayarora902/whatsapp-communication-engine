@@ -13,7 +13,7 @@ import type { Conversation, ConversationDetail, Message } from './types';
 
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected' | 'forbidden';
 
-type StatusEvent = Pick<Message, 'id' | 'conversationId' | 'status' | 'errorCode' | 'sentAt' | 'deliveredAt' | 'readAt' | 'failedAt'>;
+type StatusEvent = Pick<Message, 'id' | 'conversationId' | 'status' | 'errorCode' | 'errorMessage' | 'sentAt' | 'deliveredAt' | 'readAt' | 'failedAt'>;
 interface TypingEvent {
   conversationId: string;
   userId: string;
