@@ -37,6 +37,8 @@ export interface CompactMessage {
   senderUserId: string | null;
   senderType: string;
   errorCode: string | null;
+  // Provider error text for failed messages, for example the reason Meta gave.
+  errorMessage: string | null;
   createdAt: Date;
   sentAt: Date | null;
   deliveredAt: Date | null;
@@ -109,6 +111,7 @@ export function toCompactMessage(message: Message): CompactMessage {
     senderUserId: message.senderUserId,
     senderType: message.senderType,
     errorCode: message.errorCode,
+    errorMessage: message.errorMessage,
     createdAt: message.createdAt,
     sentAt: message.sentAt,
     deliveredAt: message.deliveredAt,

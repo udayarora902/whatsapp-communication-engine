@@ -39,6 +39,7 @@ export interface Message {
   senderUserId: string | null;
   senderType: string;
   errorCode: string | null;
+  errorMessage?: string | null;
   createdAt: string;
   sentAt: string | null;
   deliveredAt: string | null;

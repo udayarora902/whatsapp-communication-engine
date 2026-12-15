@@ -66,6 +66,7 @@ export class InboxRealtimeListener {
         conversationId: message.conversationId,
         status: message.status,
         errorCode: message.errorCode,
+        errorMessage: message.errorMessage,
         sentAt: message.sentAt,
         deliveredAt: message.deliveredAt,
         readAt: message.readAt,
