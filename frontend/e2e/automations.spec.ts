@@ -141,6 +141,12 @@ test('build, validate, publish and run a flow end to end', async ({ page }) => {
   const steps = page.getByRole('region', { name: 'Steps' });
   await expect(steps).toContainText('Condition');
   await expect(steps).toContainText('Send message');
+
+  // The list reads the last run from the API and links it to that flow's runs.
+  await page.goto('/automations');
+  const row = page.getByRole('row').filter({ hasText: 'Price replies' });
+  await expect(row.getByRole('link', { name: /ago|just now/i })).toHaveAttribute('href', /\/automations\/executions\?workflowId=/);
+  await expect(row).not.toContainText('Never run');
 });
 
 test('automations list and templates fit a phone @mobile', async ({ page }) => {

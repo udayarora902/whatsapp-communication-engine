@@ -73,6 +73,7 @@ model WorkflowExecution {
   steps WorkflowExecutionStep[]
 
   @@unique([workflowId, dedupeKey])
+  @@index([workflowId, startedAt])
   @@index([organizationId, status, startedAt])
   @@index([status, resumeAt])
   @@index([contactId])
