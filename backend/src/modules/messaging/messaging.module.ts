@@ -18,6 +18,7 @@ import { MessagesQueryService } from './messages-query.service';
 import { MessagesController } from './messages.controller';
 import { MessagingService } from './messaging.service';
 import { OutboundPayloadBuilder } from './outbound-payload.builder';
+import { MockStatusSimulator } from './mock-status-simulator.service';
 import { OutboundSendHandler } from './outbound-send.handler';
 import { RichContentResolver } from './rich-content.resolver';
 import { StatusUpdateHandler } from './status-update.handler';
@@ -44,6 +45,7 @@ import { WebhooksController } from './webhooks.controller';
     ChannelRateLimiterService,
     OutboundPayloadBuilder,
     OutboundSendHandler,
+    MockStatusSimulator,
     InboundMessageHandler,
     StatusUpdateHandler,
     WebhookDispatchService,

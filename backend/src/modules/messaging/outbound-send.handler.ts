@@ -5,6 +5,7 @@ import {
   MessageStatus,
   MessageType,
   Prisma,
+  ProviderKind,
   UsageMeter,
 } from '@prisma/client';
 import { DelayedError, Job, UnrecoverableError } from 'bullmq';
@@ -25,6 +26,7 @@ import {
   DEFAULT_THROTTLE_PER_SECOND,
 } from './channel-rate-limiter.service';
 import { ConversationsCoreService } from './conversations-core.service';
+import { MockStatusSimulator } from './mock-status-simulator.service';
 import { MessageSendJobData } from './messaging.service';
 import { OutboundPayloadBuilder } from './outbound-payload.builder';
 
@@ -45,6 +47,7 @@ export class OutboundSendHandler {
     private readonly conversations: ConversationsCoreService,
     private readonly usage: UsageService,
     private readonly events: DomainEventPublisher,
+    private readonly mockStatus: MockStatusSimulator,
   ) {}
 
   async handle(job: SendJob, token?: string): Promise<void> {
@@ -104,6 +107,9 @@ export class OutboundSendHandler {
       const payload = await this.payloads.build(message, message.contact.phoneE164);
       const result = await this.registry.resolve(channel.provider).sendMessage(ctx, payload);
       await this.succeed(message, result.providerMessageId, result.raw);
+      if (channel.provider === ProviderKind.MOCK) {
+        await this.mockStatus.schedule(channel, result.providerMessageId);
+      }
     } catch (error) {
       const failure = toProviderError(error);
       const attempts = (job.opts?.attempts ?? 1) as number;

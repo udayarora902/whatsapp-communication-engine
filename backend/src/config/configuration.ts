@@ -72,6 +72,7 @@ export interface AppConfig {
     evolutionBaseUrl?: string;
     evolutionApiKey?: string;
     evolutionEnabled: boolean;
+    mockAutoStatus: boolean;
     metaEmbeddedSignupConfigId?: string;
   };
   billing: {
@@ -177,6 +178,7 @@ export default (): AppConfig => ({
     evolutionBaseUrl: optional(process.env.EVOLUTION_BASE_URL),
     evolutionApiKey: optional(process.env.EVOLUTION_API_KEY),
     evolutionEnabled: bool(process.env.EVOLUTION_ENABLED, false),
+    mockAutoStatus: bool(process.env.MOCK_AUTO_STATUS, false),
     metaEmbeddedSignupConfigId: optional(process.env.META_EMBEDDED_SIGNUP_CONFIG_ID),
   },
   billing: {
