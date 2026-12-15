@@ -12,7 +12,7 @@ interface StoredDraft {
   savedAt: number;
 }
 
-const draftKey = (id: string) => `qr.automation.draft.${id}`;
+const draftKey = (id: string) => `wce.automation.draft.${id}`;
 
 function readDraft(id: string): StoredDraft | null {
   try {

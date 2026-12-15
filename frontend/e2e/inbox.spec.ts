@@ -16,7 +16,7 @@ async function setup(page: Page, request: APIRequestContext): Promise<Workspace>
     const res = await fetch('/session/refresh', { method: 'POST', credentials: 'same-origin' });
     return ((await res.json()) as { accessToken: string }).accessToken;
   });
-  const orgId = await page.evaluate(() => window.localStorage.getItem('qr.organizationId'));
+  const orgId = await page.evaluate(() => window.localStorage.getItem('wce.organizationId'));
   const headers = { Authorization: `Bearer ${token}`, 'x-organization-id': orgId ?? '' };
   const channel = await request.post(`${API}/channels/mock`, {
     headers,

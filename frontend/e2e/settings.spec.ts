@@ -63,7 +63,7 @@ test('create an API key, see the secret once, then only the prefix', async ({ pa
 
   await expect(page.getByText('Copy now, it will not be shown again')).toBeVisible();
   const secret = (await page.getByTestId('secret-value').textContent())?.trim() ?? '';
-  expect(secret).toMatch(/^qr_live_/);
+  expect(secret).toMatch(/^wce_live_/);
   const row = page.getByRole('table', { name: 'API keys' }).getByRole('row').filter({ hasText: 'Shopify sync' });
   const prefix = (await row.getByTestId('key-prefix').textContent())?.replace(/\.+$/, '') ?? '';
   expect(secret.startsWith(prefix)).toBe(true);

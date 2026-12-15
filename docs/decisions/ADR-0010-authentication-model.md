@@ -11,7 +11,7 @@ Users log in from a web app; machines call the public API; both must be tenant s
 
 - Users: argon2id password hashing, short lived JWT access tokens (15 minutes), long lived refresh tokens stored hashed with rotation on every use, token family revocation on reuse detection, Google sign-in by verifying Google ID tokens server side.
 - Organization context comes from a header, not from the token, so one session can switch organizations and permissions are always fresh (membership cached 60 seconds in Redis).
-- Machines: API keys with the prefix `qr_live_`, stored as SHA-256 hashes, with explicit scopes drawn from a restricted catalog and per key rate limits. Routes opt in to API key access with `@AllowApiKey()`.
+- Machines: API keys with the prefix `wce_live_`, stored as SHA-256 hashes, with explicit scopes drawn from a restricted catalog and per key rate limits. Routes opt in to API key access with `@AllowApiKey()`.
 - MFA is a roadmap item; the token model does not need to change for it.
 
 ## Consequences

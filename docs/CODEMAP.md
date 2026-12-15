@@ -28,7 +28,7 @@ A guided tour of `backend/`. Each section says what the folder owns, the entry p
 | Folder | Service | Notes |
 | --- | --- | --- |
 | `prisma/` | `PrismaService` | Extends `PrismaClient`; `runInTransaction` with sane timeouts; `isHealthy` |
-| `redis/` | `RedisService`, `CacheService`, `DistributedLockService` | Namespaced keys (`qr:...`), JSON helpers, scan based pattern deletes, SET NX locks with token release |
+| `redis/` | `RedisService`, `CacheService`, `DistributedLockService` | Namespaced keys (`wce:...`), JSON helpers, scan based pattern deletes, SET NX locks with token release |
 | `queue/` | `QueueModule`, `queue-names.ts`, `job-options.ts` | Registers every BullMQ queue once; default retries with exponential backoff; `tenantJobId` helper |
 | `crypto/` | `EncryptionService`, `HashingService` | AES-256-GCM with key versions; argon2id; SHA-256 and HMAC; timing safe compare |
 | `storage/` | `StorageService`, `LocalStorageDriver`, `S3StorageDriver` | Tenant prefixed keys, signed URLs, path traversal guard; S3, MinIO or R2 with server side encryption via `STORAGE_DRIVER=s3` |

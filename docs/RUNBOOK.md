@@ -33,7 +33,7 @@ pnpm typecheck && pnpm lint
 
 ## Queues
 
-- Inspect a queue: `redis-cli --scan --pattern 'qr:bull:<queue>:*' | head`.
+- Inspect a queue: `redis-cli --scan --pattern 'wce:bull:<queue>:*' | head`.
 - Failed jobs are retained seven days. Retry from code with `Queue.retryJobs()` or by re-enqueuing with the same deterministic job id after the failed job is removed.
 - Draining before a deploy: stop workers with SIGTERM; BullMQ finishes active jobs and the process exits.
 

@@ -36,7 +36,7 @@ export APP_URL="http://localhost:${API_PORT}"
 export DATABASE_URL="$DB_URL"
 export DIRECT_URL="$DB_URL"
 export REDIS_URL="${REHEARSAL_REDIS_URL:-redis://localhost:6379/0}"
-export REDIS_KEY_PREFIX=qrrehearsal
+export REDIS_KEY_PREFIX=wcerehearsal
 export LOG_LEVEL=warn
 export THROTTLE_LIMIT_PER_MINUTE=100000
 export EXPOSE_DEV_TOKENS=true
@@ -68,7 +68,7 @@ psql -q -d "$DB_NAME" -c "ALTER DATABASE \"$DB_NAME\" SET timezone TO 'UTC'" >/d
 pnpm exec prisma migrate deploy >"$LOG_DIR/migrate.log" 2>&1 || { cat "$LOG_DIR/migrate.log"; exit 1; }
 
 # Queue state from an earlier run must not leak into this one.
-redis-cli -u "$REDIS_URL" --scan --pattern 'qrrehearsal:*' | xargs -n 500 redis-cli -u "$REDIS_URL" del >/dev/null 2>&1 || true
+redis-cli -u "$REDIS_URL" --scan --pattern 'wcerehearsal:*' | xargs -n 500 redis-cli -u "$REDIS_URL" del >/dev/null 2>&1 || true
 
 if [ "$BUILD" = 1 ] || [ ! -f dist/main.js ] || [ ! -f dist/worker.main.js ]; then
   echo "building"

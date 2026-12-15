@@ -73,7 +73,7 @@ export async function business(state) {
     const missing = EXPECTED_AUDIT_ACTIONS.filter((a) => !actions.has(a));
     check(missing.length === 0, `missing audit actions: ${missing.join(', ')}`, [...actions]);
     const apiKeyLog = logs.find((l) => l.action === 'api_key.created');
-    check(apiKeyLog.actorUserId === state.ownerId && !JSON.stringify(apiKeyLog).includes('qr_live_'), 'api key audit entry is wrong or leaks the key', apiKeyLog);
+    check(apiKeyLog.actorUserId === state.ownerId && !JSON.stringify(apiKeyLog).includes('wce_live_'), 'api key audit entry is wrong or leaks the key', apiKeyLog);
   });
 
   await step('export everything stored about a contact and wait for COMPLETED', async () => {

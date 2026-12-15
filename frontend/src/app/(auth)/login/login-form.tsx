@@ -55,8 +55,8 @@ export function LoginForm() {
         return;
       }
       const start = await publicApi<{ redirectUrl: string; state: string }>(`/auth/sso/start?email=${encodeURIComponent(email)}`);
-      sessionStorage.setItem('qr.sso.state', start.state);
-      sessionStorage.setItem('qr.sso.next', next);
+      sessionStorage.setItem('wce.sso.state', start.state);
+      sessionStorage.setItem('wce.sso.next', next);
       window.location.assign(start.redirectUrl);
     } catch (e) {
       setError(describeError(e));

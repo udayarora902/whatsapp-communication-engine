@@ -49,7 +49,7 @@ export async function signOut(): Promise<void> {
   setAccessToken(null);
 }
 
-const ORG_KEY = 'qr.organizationId';
+const ORG_KEY = 'wce.organizationId';
 
 export function getStoredOrganizationId(): string | null {
   try {
